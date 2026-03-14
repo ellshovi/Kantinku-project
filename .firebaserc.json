@@ -1,0 +1,15 @@
+{
+  "projects": {
+    "default": "kantin-fiks-4-us",
+    "development": "your-dev-project-id",
+    "staging": "your-staging-project-id",
+    "production": "your-prod-project-id"
+  },
+  "targets": {
+    "your-default-project-id": {
+      "hosting": {
+        "site": ["your-site-id"]
+      }
+    }
+  }
+}

@@ -2,41 +2,45 @@ import 'package:canteen/common/widgets/loaders/snackbars/custom_snackbar.dart';
 
 import 'loading_dialog.dart';
 
-/// Main Loaders API
-/// Unified interface untuk loading dialog dan snackbars
-/// 
-/// Usage:
-/// ```dart
-/// // Show loading
-/// Loaders.show(message: 'Memproses...');
-/// 
-/// // Hide loading
-/// Loaders.hide();
-/// 
-/// // Show success
-/// Loaders.success('Data berhasil disimpan!');
-/// 
-/// // Show error
-/// Loaders.error('Gagal menyimpan data');
-/// ```
+// Arsitektur:
+//   Loaders            ← unified API (file ini)
+//   ├── LoadingDialog  ← show/hide overlay dialog
+//   ├── CustomSnackbar ← success / error / info / warning / custom
+//   └── loading_animations.dart ← pure widget, tidak perlu di-import manual
+//
+// Contoh pemakaian:
+// ```dart
+// // Tampilkan loading
+// Loaders.show(message: 'Memproses pesanan...');
+//
+// // Sembunyikan loading
+// Loaders.hide();
+//
+// // Notifikasi hasil
+// Loaders.success('Pesanan berhasil dikirim!');
+// Loaders.error('Gagal terhubung ke server');
+// Loaders.info('Fitur ini akan segera hadir');
+// Loaders.warning('Stok hampir habis');
+//
+// // Jalankan task async dengan loading otomatis
+// await Loaders.execute(
+//   task: () => repository.saveOrder(order),
+//   loadingMessage: 'Menyimpan pesanan...',
+//   successMessage: 'Pesanan tersimpan!',
+// );
+//
+
 class Loaders {
-
-  // ==================== LOADING DIALOG ====================
-
-  /// Show loading dialog dengan animasi custom
   static void show({String? message}) {
     LoadingDialog.show(message: message);
   }
 
-  /// Hide loading dialog
   static void hide() {
     LoadingDialog.hide();
   }
 
   /// Check if loading is currently showing
   static bool get isShowing => LoadingDialog.isShowing;
-
-  // ==================== SNACKBARS ====================
 
   /// Show success snackbar
   static void success(String message, {Duration? duration}) {
@@ -58,7 +62,18 @@ class Loaders {
     CustomSnackbar.warning(message, duration: duration);
   }
 
-  // ==================== CONVENIENCE METHODS ====================
+  /// Jalankan [task] async dengan loading otomatis.
+  /// Loading ditampilkan saat task berjalan dan disembunyikan setelah selesai.
+  /// Jika task berhasil, tampilkan [successMessage] (opsional).
+  /// Jika task gagal, tampilkan [errorMessage] atau pesan error default.
+  ///
+  /// ```dart
+  /// final result = await Loaders.execute(
+  ///   task: () => authRepository.loginWithGoogle(),
+  ///   loadingMessage: 'Masuk dengan Google...',
+  ///   successMessage: 'Selamat datang!',
+  /// );
+  /// `
 
   /// Show loading, execute async task, then show result
   /// Automatically handles loading, success, and error states
@@ -70,26 +85,20 @@ class Loaders {
     bool showSuccessMessage = true,
   }) async {
     try {
-      // Show loading
       show(message: loadingMessage);
-
-      // Execute task
       final result = await task();
-
-      // Hide loading
       hide();
 
-      // Show success message if needed
+      /// Show success message if needed
       if (showSuccessMessage && successMessage != null) {
         success(successMessage);
       }
 
       return result;
     } catch (e) {
-      // Hide loading
       hide();
 
-      // Show error
+      /// Show error
       error(errorMessage ?? 'Terjadi kesalahan: ${e.toString()}');
 
       return null;

@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:canteen/utils/constants/colors.dart';
-
 import '../loading_dialog.dart';
 
-/// Custom Snackbar dengan styling yang konsisten
+// Otomatis menyembunyikan [LoadingDialog] sebelum menampilkan snackbar
+// Gunakan [Loaders] sebagai unified API agar tidak perlu import file ini langsung.
+// =============================================================================
+
 class CustomSnackbar {
-
-  // ==================== PRIVATE HELPER ====================
-
   static void _show({
     required String title,
     required String message,
@@ -16,7 +15,6 @@ class CustomSnackbar {
     required IconData icon,
     Duration? duration,
   }) {
-    // Auto hide loading dialog jika sedang showing
     if (LoadingDialog.isShowing) {
       LoadingDialog.hide();
     }
@@ -39,14 +37,6 @@ class CustomSnackbar {
     );
   }
 
-  // ==================== SUCCESS ====================
-
-  /// Show success snackbar
-  ///
-  /// Example:
-  /// ```dart
-  /// CustomSnackbar.success('Data berhasil disimpan!');
-  /// ```
   static void success(String message, {Duration? duration}) {
     _show(
       title: 'Berhasil! ✅',
@@ -57,14 +47,6 @@ class CustomSnackbar {
     );
   }
 
-  // ==================== ERROR ====================
-
-  /// Show error snackbar
-  ///
-  /// Example:
-  /// ```dart
-  /// CustomSnackbar.error('Gagal menyimpan data');
-  /// ```
   static void error(String message, {Duration? duration}) {
     _show(
       title: 'Ups! ❌',
@@ -75,14 +57,6 @@ class CustomSnackbar {
     );
   }
 
-  // ==================== INFO ====================
-
-  /// Show info snackbar
-  ///
-  /// Example:
-  /// ```dart
-  /// CustomSnackbar.info('Fitur akan segera hadir');
-  /// ```
   static void info(String message, {Duration? duration}) {
     _show(
       title: 'Info ℹ️',
@@ -93,14 +67,6 @@ class CustomSnackbar {
     );
   }
 
-  // ==================== WARNING ====================
-
-  /// Show warning snackbar
-  ///
-  /// Example:
-  /// ```dart
-  /// CustomSnackbar.warning('Stok hampir habis');
-  /// ```
   static void warning(String message, {Duration? duration}) {
     _show(
       title: 'Perhatian! ⚠️',
@@ -111,19 +77,12 @@ class CustomSnackbar {
     );
   }
 
-  // ==================== CUSTOM ====================
-
-  /// Show custom snackbar dengan custom title, color, dan icon
-  ///
-  /// Example:
-  /// ```dart
   /// CustomSnackbar.custom(
-  ///   title: 'Custom Title',
-  ///   message: 'Custom message',
+  ///   title: 'Pesanan Diterima',
+  ///   message: 'Makananmu sedang diproses',
   ///   backgroundColor: Colors.purple,
-  ///   icon: Icons.star,
+  ///   icon: Icons.restaurant,
   /// );
-  /// ```
   static void custom({
     required String title,
     required String message,

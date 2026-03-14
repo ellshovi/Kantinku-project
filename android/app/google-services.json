@@ -1,0 +1,55 @@
+{
+  "project_info": {
+    "project_number": "445016993380",
+    "firebase_url": "https://kantin-fiks-4-us-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "kantin-fiks-4-us",
+    "storage_bucket": "kantin-fiks-4-us.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:445016993380:android:9b723b7b8951264fbe3971",
+        "android_client_info": {
+          "package_name": "com.kantinapp.canteen"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "445016993380-9altkfvid7l4irg84q25nha915g0s9r6.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.kantinapp.canteen",
+            "certificate_hash": "1cc77d90ba514509bf39d758b1446a312586f56c"
+          }
+        },
+        {
+          "client_id": "445016993380-d95dttacvralp17l19ibo6an97uo66i7.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDwUVcJwaTHMrYXhdChXT0PY2473xqSImA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "445016993380-d95dttacvralp17l19ibo6an97uo66i7.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "445016993380-k2huunqlot0f7t1oqua5sterpv4g6sia.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.kantinapp.canteen"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

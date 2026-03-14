@@ -2,25 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'loading_animations.dart';
 
-/// Loading Dialog dengan custom animation
+// Snackbar / notifikasi ada di [CustomSnackbar].
+// Gunakan [Loaders] sebagai unified API agar tidak perlu import file ini langsung.
+// =============================================================================
+
 class LoadingDialog {
   static bool _isShowing = false;
 
-  /// Check if loading dialog is currently showing
+  /// Apakah loading dialog sedang ditampilkan
   static bool get isShowing => _isShowing;
 
-  /// Show loading dialog dengan animasi custom
+  /// Tampilkan loading dialog dengan animasi [FoodLoadingAnimation].
   ///
-  /// Parameters:
-  /// - [message]: Optional message to display below the animation
+  /// Parameter opsional [message] ditampilkan di bawah animasi.
   ///
-  /// Example:
   /// ```dart
   /// LoadingDialog.show(message: 'Menyimpan data...');
   /// ```
   static void show({String? message}) {
     if (_isShowing) {
-      debugPrint('⚠️ Loading dialog is already showing');
+      debugPrint('⚠️ LoadingDialog: already showing, skip.');
       return;
     }
 
@@ -33,10 +34,7 @@ class LoadingDialog {
           color: Colors.black.withOpacity(0.5),
           child: Center(
             child: Container(
-              constraints: const BoxConstraints(
-                maxWidth: 300,
-                minWidth: 200,
-              ),
+              constraints: const BoxConstraints(maxWidth: 300, minWidth: 200),
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
                 color: Colors.white,
@@ -52,10 +50,7 @@ class LoadingDialog {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Custom Food Loading Animation
                   const FoodLoadingAnimation(),
-
-                  // Message (optional)
                   if (message != null) ...[
                     const SizedBox(height: 20),
                     Text(
@@ -81,24 +76,22 @@ class LoadingDialog {
     );
   }
 
-  /// Hide/dismiss loading dialog
+  /// Sembunyikan loading dialog.
   static void hide() {
     if (!_isShowing) {
-      debugPrint('⚠️ No loading dialog to hide');
+      debugPrint('⚠️ LoadingDialog: nothing to hide.');
       return;
     }
-
-    _isShowing = false;
-
-    if (Get.isDialogOpen ?? false) {
-      Get.back();
-    }
+    _close();
   }
 
-  /// Force hide - use when you're not sure if dialog is showing
-  static void forceHide() {
-    _isShowing = false;
+  /// Paksa sembunyikan tanpa mengecek state — gunakan sebagai fallback.
+  static void forceHide() => _close();
 
+  // ---------------------------------------------------------------------------
+
+  static void _close() {
+    _isShowing = false;
     if (Get.isDialogOpen ?? false) {
       Get.back();
     }
