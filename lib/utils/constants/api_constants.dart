@@ -1,3 +1,5 @@
+// API key sudah dipindahkan ke app_secrets.dart
+// File ini hanya menyimpan konstanta URL yang aman untuk di-commit
 class ApiConstants {
-  static const String secretAPIKey = "cwt_live_b2da6ds3df3e785v8ddc59198f7615ba";
+  static const String cloudinaryBaseUrl = 'https://api.cloudinary.com/v1_1';
 }

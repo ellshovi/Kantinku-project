@@ -6,8 +6,6 @@ import 'package:canteen/features/kantin/penjual/screens/settings/tentang.dart';
 import 'package:canteen/features/kantin/penjual/screens/settings/ubah_email_dan_kata_sandi.dart';
 import 'package:canteen/utils/constants/colors.dart';
 import 'package:canteen/utils/constants/image_strings.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -19,40 +17,32 @@ import '../../../../../utils/constants/text_strings.dart';
 import '../../../../../utils/helpers/helper_functions.dart';
 import 'edit_profil_seller.dart';
 
+// ✅ Hapus import yang tidak dipakai:
+// import 'package:cloud_firestore/cloud_firestore.dart';
+// import 'package:firebase_auth/firebase_auth.dart';
+
 class SettingsPageSeller extends StatefulWidget {
   final String userType;
-  SettingsPageSeller({super.key, required this.userType});
+  const SettingsPageSeller({super.key, required this.userType});
 
   @override
   State<SettingsPageSeller> createState() => _SettingsPageSellerState();
-  final ProfileController profileController = Get.find<ProfileController>();
 }
 
 class _SettingsPageSellerState extends State<SettingsPageSeller> {
   final AuthController authController = Get.put(AuthController());
-  final FirebaseFirestore firestore = FirebaseFirestore.instance;
   final ProfileController profileController = Get.find<ProfileController>();
-
-  String? _userName;
-  String? _userEmail;
-  bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    getUserInfo();
   }
 
-  Future<void> getUserInfo() async {
-    await profileController.loadUserData(); // delegasi ke controller
-    setState(() {
-      _userName = profileController.userName.value;
-      _userEmail = FirebaseAuth.instance.currentUser?.email ?? '';
-      _isLoading = false;
-    });
-  }
-
-  Widget _buildImageSourceOption(BuildContext context, {required IconData icon, required String label, required VoidCallback onTap}) {
+  Widget _buildImageSourceOption(BuildContext context, {
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(15),
@@ -105,10 +95,7 @@ class _SettingsPageSellerState extends State<SettingsPageSeller> {
               onPressed: () async {
                 Navigator.of(context).pop();
                 _showLoadingDialog();
-
                 GoogleSignIn googleSignIn = GoogleSignIn();
-                FirebaseAuth auth = FirebaseAuth.instance;
-                await auth.signOut();
                 await googleSignIn.signOut();
                 await authController.clearUserType();
                 Get.back();
@@ -146,7 +133,6 @@ class _SettingsPageSellerState extends State<SettingsPageSeller> {
   }
 
   void _showImageSourcePicker() {
-    final profileCtrl = Get.find<ProfileController>();
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
@@ -178,13 +164,13 @@ class _SettingsPageSellerState extends State<SettingsPageSeller> {
                     icon: Iconsax.camera, label: 'Kamera',
                     onTap: () async {
                       Navigator.pop(context);
-                      await profileCtrl.pickAndUploadImage(ImageSource.camera);
+                      await profileController.pickAndUploadImage(ImageSource.camera);
                     }),
                 _buildImageSourceOption(context,
                     icon: Iconsax.gallery, label: 'Galeri',
                     onTap: () async {
                       Navigator.pop(context);
-                      await profileCtrl.pickAndUploadImage(ImageSource.gallery);
+                      await profileController.pickAndUploadImage(ImageSource.gallery);
                     }),
               ],
             ),
@@ -201,9 +187,7 @@ class _SettingsPageSellerState extends State<SettingsPageSeller> {
 
     return Scaffold(
       backgroundColor: dark ? TColors.black : Colors.grey[50],
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
+      body: SingleChildScrollView(
         child: Column(
           children: [
             _buildHeader(context),
@@ -238,82 +222,90 @@ class _SettingsPageSellerState extends State<SettingsPageSeller> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 const SizedBox(height: 10),
-                Stack(
-                  children: [
-                    Obx(() {
-                      ImageProvider imageProvider;
-                      if (profileController.profileImageFile.value != null) {
-                        imageProvider = FileImage(profileController.profileImageFile.value!);
-                      } else if (profileController.profileImageUrl.value.isNotEmpty) {
-                        imageProvider = NetworkImage(profileController.profileImageUrl.value);
-                      } else {
-                        imageProvider = const AssetImage(TImages.profilePict);
-                      }
 
-                      return Stack(
-                        children: [
-                          CircleAvatar(
-                            maxRadius: 45,
-                            backgroundColor: Colors.white,
-                            child: CircleAvatar(
-                              maxRadius: 42,
-                              backgroundImage: imageProvider,
+                Obx(() {
+                  ImageProvider imageProvider;
+                  if (profileController.profileImageFile.value != null) {
+                    imageProvider = FileImage(profileController.profileImageFile.value!);
+                  } else if (profileController.profileImageUrl.value.isNotEmpty) {
+                    imageProvider = NetworkImage(profileController.profileImageUrl.value);
+                  } else {
+                    imageProvider = const AssetImage(TImages.profilePict);
+                  }
+                  return Stack(
+                    children: [
+                      CircleAvatar(
+                        maxRadius: 45,
+                        backgroundColor: Colors.white,
+                        child: CircleAvatar(
+                          maxRadius: 42,
+                          backgroundImage: imageProvider,
+                        ),
+                      ),
+                      Positioned(
+                        bottom: 0,
+                        right: 0,
+                        child: GestureDetector(
+                          onTap: _showImageSourcePicker,
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.15),
+                                  blurRadius: 4,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Iconsax.camera,
+                              size: 16,
+                              color: TColors.primary,
                             ),
                           ),
-                          Positioned(
-                            bottom: 0,
-                            right: 0,
-                            child: GestureDetector(
-                              onTap: _showImageSourcePicker,
-                              child: Container(
-                                padding: const EdgeInsets.all(6),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(0.15),
-                                      blurRadius: 4,
-                                      offset: const Offset(0, 2),
-                                    ),
-                                  ],
-                                ),
-                                child: const Icon(
-                                  Iconsax.camera,
-                                  size: 16,
-                                  color: TColors.primary,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    }),
-                  ],
-                ),
+                        ),
+                      ),
+                    ],
+                  );
+                }),
+
                 const SizedBox(height: 8),
-                Text(
-                  _userName ?? 'Pengguna',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                  child: Text(
-                    widget.userType,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Colors.white,
-                      fontSize: 11,
+
+                Obx(() => Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.circle,
+                      size: 8,
+                      color: profileController.isStanActive.value
+                          ? Colors.greenAccent
+                          : Colors.redAccent,
                     ),
+                    const SizedBox(width: 6),
+                    Text(
+                      profileController.userName.value.isEmpty
+                          ? 'Pengguna'
+                          : profileController.userName.value,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                )),
+
+                const SizedBox(height: 4),
+
+                Obx(() => Text(
+                  profileController.userEmail.value,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Colors.white,
+                    fontSize: 12,
                   ),
-                ),
+                )),
                 const SizedBox(height: 10),
               ],
             ),
@@ -336,10 +328,7 @@ class _SettingsPageSellerState extends State<SettingsPageSeller> {
               _SettingItem(
                 icon: Iconsax.user_edit,
                 title: 'Edit Profil',
-                onTap: () async {
-                  await Get.to(() => const EditProfil());
-                  getUserInfo();
-                },
+                onTap: () => Get.to(() => const EditProfil()),
               ),
               _SettingItem(
                 icon: Iconsax.key,
@@ -417,9 +406,9 @@ class _SettingsPageSellerState extends State<SettingsPageSeller> {
                   ),
                   if (index < items.length - 1)
                     Divider(
-                        height: 1,
-                        indent: 60,
-                        color: isDark ? Colors.grey[700] : Colors.grey[200]
+                      height: 1,
+                      indent: 60,
+                      color: isDark ? Colors.grey[700] : Colors.grey[200],
                     ),
                 ],
               );
@@ -458,11 +447,11 @@ class _SettingsPageSellerState extends State<SettingsPageSeller> {
                 ),
               ),
               Icon(
-                  Icons.arrow_forward_ios,
-                  size: 16,
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? Colors.grey[500]
-                      : Colors.grey[400]
+                Icons.arrow_forward_ios,
+                size: 16,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? Colors.grey[500]
+                    : Colors.grey[400],
               ),
             ],
           ),
@@ -479,7 +468,7 @@ class _SettingsPageSellerState extends State<SettingsPageSeller> {
         color: isDark ? Colors.red[900]!.withOpacity(0.2) : Colors.red[50],
         borderRadius: BorderRadius.circular(15),
         border: Border.all(
-            color: isDark ? Colors.red[700]! : Colors.red[200]!
+          color: isDark ? Colors.red[700]! : Colors.red[200]!,
         ),
       ),
       child: Material(
@@ -500,9 +489,9 @@ class _SettingsPageSellerState extends State<SettingsPageSeller> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(
-                      Iconsax.logout,
-                      size: 24,
-                      color: isDark ? Colors.red[400] : Colors.red
+                    Iconsax.logout,
+                    size: 24,
+                    color: isDark ? Colors.red[400] : Colors.red,
                   ),
                 ),
                 const SizedBox(width: 15),
@@ -516,9 +505,9 @@ class _SettingsPageSellerState extends State<SettingsPageSeller> {
                   ),
                 ),
                 Icon(
-                    Icons.arrow_forward_ios,
-                    size: 16,
-                    color: isDark ? Colors.red[400] : Colors.red[300]
+                  Icons.arrow_forward_ios,
+                  size: 16,
+                  color: isDark ? Colors.red[400] : Colors.red[300],
                 ),
               ],
             ),

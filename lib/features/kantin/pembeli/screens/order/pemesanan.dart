@@ -186,7 +186,7 @@ class _PemesananScreenPembeliState extends State<PemesananScreenPembeli> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            order.stanName,
+                            order.namaStan,
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
                           const SizedBox(height: 4),

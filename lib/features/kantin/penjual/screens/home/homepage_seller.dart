@@ -1,5 +1,6 @@
 import 'package:canteen/features/authentication/controllers/signin/google_sign_in_controller.dart';
 import 'package:canteen/features/kantin/controllers/profile_controller.dart';
+import 'package:canteen/features/kantin/penjual/controllers/seller_stats_controller.dart';
 import 'package:canteen/features/kantin/penjual/screens/home/items_screen.dart';
 import 'package:canteen/utils/helpers/helper_functions.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -8,9 +9,12 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 import '../../../../../data/repositories/menu_repository.dart';
 import '../../../../../utils/constants/colors.dart';
 import '../../../../../utils/constants/image_strings.dart';
+import '../../../controllers/stan_controller.dart';
+import '../../controllers/add_menu_controller.dart';
 import '../add_menus/add_menus.dart';
 import '../manage_menu/manage_menu.dart';
 
@@ -24,48 +28,41 @@ class HomepageSeller extends StatefulWidget {
 
 class _HomepageSellerState extends State<HomepageSeller> {
   final GoogleSignInController googleSignInController = Get.put(GoogleSignInController());
+  final SellerStatsController statsController = Get.find<SellerStatsController>();
+
   bool isStanOpen = true;
   bool isLoading = true;
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
+  final _rupiahFormat = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
+
   @override
   void initState() {
     super.initState();
-    if (!Get.isRegistered<MenuRepository>()) {
-      Get.put(MenuRepository());
-    }
-    // ProfileController sudah di-register di tempat lain,
-    // tapi kalau belum, bisa fallback:
-    if (!Get.isRegistered<ProfileController>()) {
-      Get.put(ProfileController());
-    }
-    _loadStanStatus(); // hanya load isActive/isStanOpen
+    if (!Get.isRegistered<MenuRepository>()) Get.put(MenuRepository());
+    if (!Get.isRegistered<ProfileController>()) Get.put(ProfileController());
+    _loadStanStatus();
   }
 
-  /// Toggle status stan dan update ke Firestore
   Future<void> _toggleStanStatus(bool value) async {
     try {
       User? user = _auth.currentUser;
       if (user == null) return;
 
-      /// Update state lokal dulu untuk responsiveness
-      setState(() {
-        isStanOpen = value;
-      });
+      setState(() => isStanOpen = value);
 
-      /// Update ke Firestore
       await _firestore.collection('penjual').doc(user.uid).update({
-        'isActive': value,
-        'updatedAt': FieldValue.serverTimestamp(),
+        'is_open': value,
+        'updated_at': FieldValue.serverTimestamp(),
       });
+      // ✅ Sinkronkan StanController supaya buyer homepage ikut update
+      if (Get.isRegistered<StanController>()) {
+        await Get.find<StanController>().refreshStan();
+      }
     } catch (e) {
-      /// Revert jika gagal
-      setState(() {
-        isStanOpen = !value;
-      });
-
+      setState(() => isStanOpen = !value);
       Get.snackbar(
         'Error',
         'Gagal mengubah status stan: $e',
@@ -87,18 +84,19 @@ class _HomepageSellerState extends State<HomepageSeller> {
           .get();
 
       if (doc.exists) {
-        Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
+        final data = doc.data() as Map<String, dynamic>;
         setState(() {
-          isStanOpen = data['isActive'] ?? true;
+          isStanOpen = data['is_open'] ?? true;
           isLoading = false;
         });
       }
-    } catch (e) {
+    } catch (_) {
       setState(() => isLoading = false);
     }
   }
 
-  Widget _buildImageSourceOption(BuildContext context, {required IconData icon, required String label, required VoidCallback onTap}) {
+  Widget _buildImageSourceOption(BuildContext context,
+      {required IconData icon, required String label, required VoidCallback onTap}) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(15),
@@ -144,20 +142,24 @@ class _HomepageSellerState extends State<HomepageSeller> {
               ),
             ),
             Text('Pilih Foto Profil',
-                style: Theme.of(context).textTheme.titleLarge
+                style: Theme.of(context)
+                    .textTheme
+                    .titleLarge
                     ?.copyWith(fontWeight: FontWeight.bold)),
             const SizedBox(height: 20),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
                 _buildImageSourceOption(context,
-                    icon: Iconsax.camera, label: 'Kamera',
+                    icon: Iconsax.camera,
+                    label: 'Kamera',
                     onTap: () async {
                       Navigator.pop(context);
                       await profileCtrl.pickAndUploadImage(ImageSource.camera);
                     }),
                 _buildImageSourceOption(context,
-                    icon: Iconsax.gallery, label: 'Galeri',
+                    icon: Iconsax.gallery,
+                    label: 'Galeri',
                     onTap: () async {
                       Navigator.pop(context);
                       await profileCtrl.pickAndUploadImage(ImageSource.gallery);
@@ -179,15 +181,13 @@ class _HomepageSellerState extends State<HomepageSeller> {
       backgroundColor: dark ? TColors.black : Colors.grey[50],
       body: Column(
         children: [
+          // Header gradient
           Container(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [
-                  TColors.primary,
-                  TColors.primary.withOpacity(0.8),
-                ],
+                colors: [TColors.primary, TColors.primary.withOpacity(0.8)],
               ),
             ),
             child: SafeArea(
@@ -196,359 +196,394 @@ class _HomepageSellerState extends State<HomepageSeller> {
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                 child: Column(
                   children: [
-                    // Header Top Bar
-                  Obx(() {
-                    final profileCtrl = Get.find<ProfileController>();
-                    final namaStan =
-                        '${profileCtrl.namaStan.value} - ${profileCtrl.userName
-                        .value}';
-                    ImageProvider imageProvider;
-                    if (profileCtrl.profileImageFile.value != null) {
-                      imageProvider = FileImage(profileCtrl.profileImageFile
-                          .value!);
-                    } else if (profileCtrl.profileImageUrl.value.isNotEmpty) {
-                      imageProvider = NetworkImage(profileCtrl.profileImageUrl
-                          .value);
-                    } else {
-                      imageProvider = const AssetImage(TImages.profilePict);
-                    }
+                    Obx(() {
+                      final profileCtrl = Get.find<ProfileController>();
+                      final namaStan =
+                          '${profileCtrl.namaStan.value} - ${profileCtrl.userName.value}';
 
-                    return Row(
-                      children: [
-                        GestureDetector(
-                          onTap: _showImageSourcePicker,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white, width: 3),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(0.2),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: CircleAvatar(
-                              radius: 28,
-                              backgroundImage: imageProvider,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                namaStan,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 2),
-                              Row(
-                                children: [
-                                  Icon(
-                                    Icons.circle,
-                                    size: 8,
-                                    color: isStanOpen
-                                        ? Colors.greenAccent
-                                        : Colors.redAccent,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    isStanOpen ? 'Stan Buka' : 'Stan Tutup',
-                                    style: TextStyle(
-                                      color: Colors.white.withOpacity(0.9),
-                                      fontSize: 13,
-                                    ),
+                      ImageProvider imageProvider;
+                      if (profileCtrl.profileImageFile.value != null) {
+                        imageProvider = FileImage(profileCtrl.profileImageFile.value!);
+                      } else if (profileCtrl.profileImageUrl.value.isNotEmpty) {
+                        imageProvider = NetworkImage(profileCtrl.profileImageUrl.value);
+                      } else {
+                        imageProvider = const AssetImage(TImages.profilePict);
+                      }
+
+                      return Row(
+                        children: [
+                          GestureDetector(
+                            onTap: _showImageSourcePicker,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Colors.white, width: 3),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(0.2),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 4),
                                   ),
                                 ],
                               ),
-                            ],
-                          ),
-                        ),
-
-                        /// Toggle Stan Status
-                        DropdownButtonHideUnderline(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(30),
-                              border: Border.all(
-                                  color: Colors.white.withOpacity(0.5)),
+                              child: CircleAvatar(radius: 28, backgroundImage: imageProvider),
                             ),
-                            child: DropdownButton<bool>(
-                              value: isStanOpen,
-                              dropdownColor: dark ? Colors.grey[850] : Colors
-                                  .white,
-                              borderRadius: BorderRadius.circular(12),
-                              icon: const Icon(
-                                Icons.keyboard_arrow_down_rounded,
-                                color: Colors.white,
-                                size: 18,
-                              ),
-                              items: [
-                                DropdownMenuItem<bool>(
-                                  value: true,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(Icons.circle, size: 8,
-                                          color: Colors.greenAccent),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        'Buka',
-                                        style: TextStyle(
-                                          color: dark ? Colors.white : Colors
-                                              .black87,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ],
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  namaStan,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
                                   ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                                DropdownMenuItem<bool>(
-                                  value: false,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(Icons.circle, size: 8,
-                                          color: Colors.redAccent),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        'Tutup',
-                                        style: TextStyle(
-                                          color: dark ? Colors.white : Colors
-                                              .black87,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                        ),
+                                const SizedBox(height: 2),
+                                Row(
+                                  children: [
+                                    Icon(Icons.circle,
+                                        size: 8,
+                                        color: isStanOpen
+                                            ? Colors.greenAccent
+                                            : Colors.redAccent),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      isStanOpen ? 'Stan Buka' : 'Stan Tutup',
+                                      style: TextStyle(
+                                        color: Colors.white.withOpacity(0.9),
+                                        fontSize: 13,
                                       ),
-                                    ],
-                                  ),
+                                    ),
+                                  ],
                                 ),
                               ],
-                              onChanged: (value) {
-                                if (value != null) _toggleStanStatus(value);
-                              },
                             ),
                           ),
-                        ),
-                      ],
-                    );
-                  }
-                  ),
+
+                          // Dropdown toggle buka/tutup
+                          DropdownButtonHideUnderline(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withOpacity(0.2),
+                                borderRadius: BorderRadius.circular(30),
+                                border: Border.all(color: Colors.white.withOpacity(0.5)),
+                              ),
+                              child: DropdownButton<bool>(
+                                value: isStanOpen,
+                                dropdownColor: dark ? Colors.grey[850] : Colors.white,
+                                borderRadius: BorderRadius.circular(12),
+                                icon: const Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  color: Colors.white,
+                                  size: 18,
+                                ),
+                                items: [
+                                  DropdownMenuItem<bool>(
+                                    value: true,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.circle, size: 8, color: Colors.greenAccent),
+                                        const SizedBox(width: 6),
+                                        Text('Buka',
+                                            style: TextStyle(
+                                              color: dark ? Colors.white : Colors.black87,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                            )),
+                                      ],
+                                    ),
+                                  ),
+                                  DropdownMenuItem<bool>(
+                                    value: false,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.circle, size: 8, color: Colors.redAccent),
+                                        const SizedBox(width: 6),
+                                        Text('Tutup',
+                                            style: TextStyle(
+                                              color: dark ? Colors.white : Colors.black87,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                            )),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                                onChanged: (value) {
+                                  if (value != null) _toggleStanStatus(value);
+                                },
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    }),
                   ],
                 ),
               ),
             ),
           ),
 
-          // Scrollable Content
+          // Scrollable content
           Expanded(
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 20),
+            child: Obx(() {
+              if (statsController.isLoading.value) {
+                return const Center(child: CircularProgressIndicator());
+              }
 
-                  /// Statistik Card PENJUALAN
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _buildStatCard(
-                            context: context,
-                            icon: Iconsax.money_send,
-                            title: 'Penjualan',
-                            value: 'Rp 450.000',
-                            subtitle: 'Hari ini',
-                            color: Colors.blue,
-                            dark: dark,
-                          ),
+              return RefreshIndicator(
+                onRefresh: statsController.loadAll,
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 20),
+
+                      // Stat cards baris 1: Penjualan & Pesanan Pending
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _buildStatCard(
+                                context: context,
+                                icon: Iconsax.money_send,
+                                title: 'Penjualan',
+                                value: _rupiahFormat.format(
+                                    statsController.totalPenjualanHariIni.value),
+                                subtitle: 'Hari ini',
+                                color: Colors.blue,
+                                dark: dark,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _buildStatCard(
+                                context: context,
+                                icon: Iconsax.shopping_cart,
+                                title: 'Pesanan',
+                                value: '${statsController.jumlahPesananPending.value}',
+                                subtitle: 'Pending',
+                                color: Colors.orange,
+                                dark: dark,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _buildStatCard(
-                            context: context,
-                            icon: Iconsax.shopping_cart,
-                            title: 'Pesanan',
-                            value: '24',
-                            subtitle: 'Pending',
-                            color: Colors.orange,
-                            dark: dark,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  /// Statistik Card MENU
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _buildStatCard(
-                            context: context,
-                            icon: Iconsax.box,
-                            title: 'Menu',
-                            value: '18',
-                            subtitle: 'Tersedia',
-                            color: Colors.green,
-                            dark: dark,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _buildStatCard(
-                            context: context,
-                            icon: Iconsax.star_1,
-                            title: 'Rating',
-                            value: '4.8',
-                            subtitle: 'Rata-rata',
-                            color: Colors.amber,
-                            dark: dark,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 32),
-
-                  /// Quick Actions
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Text(
-                      'Aksi Cepat',
-                      style: Theme.of(context).textTheme.titleLarge!.copyWith(
-                        fontWeight: FontWeight.bold,
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Row(
-                      children: [
-                        /// TAMBAH MENU
-                        Expanded(
-                          child: _buildQuickActionButton(
-                            context: context,
-                            icon: Iconsax.add_circle,
-                            label: 'Tambah Menu',
-                            color: TColors.primary,
-                            dark: dark,
-                            onTap: () => Get.to(() => const AddMenus()),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        /// KELOLA MENU
-                        Expanded(
-                          child: _buildQuickActionButton(
-                            context: context,
-                            icon: Iconsax.clipboard_text,
-                            label: 'Kelola Menu',
-                            color: Colors.orange,
-                            dark: dark,
-                            onTap: () => Get.to(() => const ManageMenuScreen()),  // ← TAMBAH BARIS INI
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 32),
 
-                  /// Menu Sections
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Menu Makanan',
-                          style: Theme.of(context).textTheme.titleLarge!.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
+                      const SizedBox(height: 12),
+
+                      // Stat cards baris 2: Menu tersedia
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _buildStatCard(
+                                context: context,
+                                icon: Iconsax.box,
+                                title: 'Menu',
+                                value: '${statsController.jumlahMenuTersedia.value}',
+                                subtitle: 'Tersedia',
+                                color: Colors.green,
+                                dark: dark,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            // Placeholder card — bisa diisi rating nanti
+                            Expanded(
+                              child: _buildStatCard(
+                                context: context,
+                                icon: Iconsax.star_1,
+                                title: 'Rating',
+                                value: '-',
+                                subtitle: 'Belum ada',
+                                color: Colors.amber,
+                                dark: dark,
+                              ),
+                            ),
+                          ],
                         ),
-                        TextButton(
-                          onPressed: () => Get.to(() => const ManageMenuScreen()),
-                          child: const Text('Lihat Semua'),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  /// Menu List
-                  ListView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    itemCount: 3,
-                    itemBuilder: (context, index) {
-                      return _buildMenuCard(
-                        context: context,
-                        name: 'Nasi Goreng ${index + 1}',
-                        price: 'Rp ${15000 + (index * 2000)}',
-                        stock: 25 - (index * 5),
-                        sales: 45 + (index * 10),
-                        dark: dark,
-                        onTap: () => Get.to(() => const ItemsScreen()),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 32),
-
-                  /// Pesanan Terbaru
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Text(
-                      'Pesanan Terbaru',
-                      style: Theme.of(context).textTheme.titleLarge!.copyWith(
-                        fontWeight: FontWeight.bold,
                       ),
-                    ),
-                  ),
 
-                  const SizedBox(height: 12),
+                      const SizedBox(height: 32),
 
-                  /// Recent Orders
-                  ListView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    itemCount: 3,
-                    itemBuilder: (context, index) {
-                      return _buildOrderCard(
-                        context: context,
-                        orderId: '#ORD${1000 + index}',
-                        customerName: 'Pembeli ${index + 1}',
-                        items: '${2 + index} item',
-                        total: 'Rp ${35000 + (index * 5000)}',
-                        status: index == 0 ? 'pending' : index == 1 ? 'process' : 'ready',
-                        dark: dark,
-                      );
-                    },
+                      // Quick Actions
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Text(
+                          'Aksi Cepat',
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleLarge!
+                              .copyWith(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Row(
+                          children: [
+                            // homepage_seller.dart
+                            Expanded(
+                              child: _buildQuickActionButton(
+                                context: context,
+                                icon: Iconsax.add_circle,
+                                label: 'Tambah Menu',
+                                color: TColors.primary,
+                                dark: dark,
+                                onTap: () {
+                                  // Bersihkan controller lama jika ada
+                                  if (Get.isRegistered<AddMenuController>()) {
+                                    Get.delete<AddMenuController>(force: true);
+                                  }
+                                  Get.to(
+                                        () => const AddMenus(),
+                                    binding: BindingsBuilder(() {
+                                      Get.put(AddMenuController());
+                                    }),
+                                  );
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _buildQuickActionButton(
+                                context: context,
+                                icon: Iconsax.clipboard_text,
+                                label: 'Kelola Menu',
+                                color: Colors.orange,
+                                dark: dark,
+                                onTap: () => Get.to(() => const ManageMenuScreen()),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 32),
+
+                      // Menu Terlaris
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Menu Terlaris',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleLarge!
+                                  .copyWith(fontWeight: FontWeight.bold),
+                            ),
+                            TextButton(
+                              onPressed: () => Get.to(() => const ManageMenuScreen()),
+                              child: const Text('Lihat Semua'),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      if (statsController.menuTerlaris.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: Text(
+                            'Belum ada data penjualan.',
+                            style: TextStyle(color: Colors.grey[500], fontSize: 13),
+                          ),
+                        )
+                      else
+                        ListView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          itemCount: statsController.menuTerlaris.length,
+                          itemBuilder: (context, index) {
+                            final menu = statsController.menuTerlaris[index];
+                            return _buildMenuCard(
+                              context: context,
+                              name: menu.nama,
+                              price: _rupiahFormat.format(menu.harga),
+                              stock: menu.stok,
+                              sales: menu.terjual,
+                              dark: dark,
+                              // ✅ Sesudah
+                              onTap: () async {
+                                final menuModel = await Get.find<MenuRepository>()
+                                    .getMenuById(menu.id);
+                                if (menuModel != null) {
+                                  Get.to(() => ItemsScreen(
+                                    model: menuModel,
+                                    terjual: menu.terjual,  // dari MenuStat
+                                  ));
+                                }
+                              },
+                            );
+                          },
+                        ),
+
+
+                      const SizedBox(height: 32),
+
+                      // Pesanan Terbaru
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Text(
+                          'Pesanan Terbaru',
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleLarge!
+                              .copyWith(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      if (statsController.pesananTerbaru.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: Text(
+                            'Belum ada pesanan hari ini.',
+                            style: TextStyle(color: Colors.grey[500], fontSize: 13),
+                          ),
+                        )
+                      else
+                        ListView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          itemCount: statsController.pesananTerbaru.length,
+                          itemBuilder: (context, index) {
+                            final order = statsController.pesananTerbaru[index];
+                            return _buildOrderCard(
+                              context: context,
+                              orderId: order.orderNumber,
+                              customerName: order.pembeliName,
+                              items: '${order.items.length} item',
+                              total: _rupiahFormat.format(order.totalHarga),
+                              status: order.status.name,
+                              dark: dark,
+                            );
+                          },
+                        ),
+
+                      const SizedBox(height: 32),
+                    ],
                   ),
-                  const SizedBox(height: 32),
-                ],
-              ),
-            ),
+                ),
+              );
+            }),
           ),
         ],
       ),
@@ -586,36 +621,14 @@ class _HomepageSellerState extends State<HomepageSeller> {
               color: color.withOpacity(0.1),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Icon(
-              icon,
-              color: color,
-              size: 20,
-            ),
+            child: Icon(icon, color: color, size: 20),
           ),
           const SizedBox(height: 12),
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 12,
-              color: Colors.grey[600],
-            ),
-          ),
+          Text(title, style: TextStyle(fontSize: 12, color: Colors.grey[600])),
           const SizedBox(height: 4),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
+          Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 2),
-          Text(
-            subtitle,
-            style: TextStyle(
-              fontSize: 11,
-              color: Colors.grey[500],
-            ),
-          ),
+          Text(subtitle, style: TextStyle(fontSize: 11, color: Colors.grey[500])),
         ],
       ),
     );
@@ -637,10 +650,7 @@ class _HomepageSellerState extends State<HomepageSeller> {
         decoration: BoxDecoration(
           color: dark ? Colors.grey[800] : Colors.white,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: color.withOpacity(0.3),
-            width: 1,
-          ),
+          border: Border.all(color: color.withOpacity(0.3)),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withOpacity(0.05),
@@ -651,11 +661,7 @@ class _HomepageSellerState extends State<HomepageSeller> {
         ),
         child: Column(
           children: [
-            Icon(
-              icon,
-              color: color,
-              size: 28,
-            ),
+            Icon(icon, color: color, size: 28),
             const SizedBox(height: 8),
             Text(
               label,
@@ -702,79 +708,42 @@ class _HomepageSellerState extends State<HomepageSeller> {
           child: Row(
             children: [
               Container(
-                width: 60,
-                height: 60,
+                width: 60, height: 60,
                 decoration: BoxDecoration(
                   color: TColors.primary.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(
-                  Iconsax.cake,
-                  color: TColors.primary,
-                  size: 28,
-                ),
+                child: const Icon(Iconsax.cake, color: TColors.primary, size: 28),
               ),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      name,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                    Text(name,
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 4),
-                    Text(
-                      price,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: TColors.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    Text(price,
+                        style: const TextStyle(
+                            fontSize: 14, color: TColors.primary, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        Icon(
-                          Iconsax.box,
-                          size: 12,
-                          color: Colors.grey[600],
-                        ),
+                        Icon(Iconsax.box, size: 12, color: Colors.grey[600]),
                         const SizedBox(width: 4),
-                        Text(
-                          'Stok: $stock',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey[600],
-                          ),
-                        ),
+                        Text('Stok: $stock',
+                            style: TextStyle(fontSize: 12, color: Colors.grey[600])),
                         const SizedBox(width: 12),
-                        Icon(
-                          Iconsax.shopping_cart,
-                          size: 12,
-                          color: Colors.grey[600],
-                        ),
+                        Icon(Iconsax.shopping_cart, size: 12, color: Colors.grey[600]),
                         const SizedBox(width: 4),
-                        Text(
-                          'Terjual: $sales',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey[600],
-                          ),
-                        ),
+                        Text('Terjual: $sales',
+                            style: TextStyle(fontSize: 12, color: Colors.grey[600])),
                       ],
                     ),
                   ],
                 ),
               ),
-              Icon(
-                Iconsax.arrow_right_3,
-                color: Colors.grey[400],
-                size: 20,
-              ),
+              Icon(Iconsax.arrow_right_3, color: Colors.grey[400], size: 20),
             ],
           ),
         ),
@@ -796,24 +765,35 @@ class _HomepageSellerState extends State<HomepageSeller> {
     IconData statusIcon;
 
     switch (status) {
-      case 'pending':
+      case 'menungguKonfirmasi':
         statusColor = Colors.orange;
         statusText = 'Pending';
         statusIcon = Iconsax.clock;
         break;
-      case 'process':
+      case 'dikonfirmasi':
+      case 'sedangDisiapkan':
         statusColor = Colors.blue;
         statusText = 'Diproses';
         statusIcon = Iconsax.refresh;
         break;
-      case 'ready':
+      case 'siapDiambil':
         statusColor = Colors.green;
         statusText = 'Siap';
         statusIcon = Iconsax.tick_circle;
         break;
+      case 'selesai':
+        statusColor = Colors.teal;
+        statusText = 'Selesai';
+        statusIcon = Iconsax.tick_circle;
+        break;
+      case 'dibatalkan':
+        statusColor = Colors.red;
+        statusText = 'Dibatalkan';
+        statusIcon = Iconsax.close_circle;
+        break;
       default:
         statusColor = Colors.grey;
-        statusText = 'Unknown';
+        statusText = status;
         statusIcon = Iconsax.info_circle;
     }
 
@@ -839,29 +819,16 @@ class _HomepageSellerState extends State<HomepageSeller> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      orderId,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                    Text(orderId,
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 4),
-                    Text(
-                      customerName,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.grey[600],
-                      ),
-                    ),
+                    Text(customerName,
+                        style: TextStyle(fontSize: 13, color: Colors.grey[600])),
                   ],
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
                   color: statusColor.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(8),
@@ -869,20 +836,11 @@ class _HomepageSellerState extends State<HomepageSeller> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      statusIcon,
-                      size: 12,
-                      color: statusColor,
-                    ),
+                    Icon(statusIcon, size: 12, color: statusColor),
                     const SizedBox(width: 4),
-                    Text(
-                      statusText,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: statusColor,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    Text(statusText,
+                        style: TextStyle(
+                            fontSize: 11, color: statusColor, fontWeight: FontWeight.w600)),
                   ],
                 ),
               ),
@@ -892,21 +850,10 @@ class _HomepageSellerState extends State<HomepageSeller> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                items,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey[600],
-                ),
-              ),
-              Text(
-                total,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: TColors.primary,
-                ),
-              ),
+              Text(items, style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+              Text(total,
+                  style: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.bold, color: TColors.primary)),
             ],
           ),
         ],

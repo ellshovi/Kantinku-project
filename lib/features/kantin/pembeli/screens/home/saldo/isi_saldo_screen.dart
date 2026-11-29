@@ -92,14 +92,14 @@ class IsiSaldoScreen extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 4),
-                            const Text(
-                              'Rp 50.000',
-                              style: TextStyle(
+                            Obx(() => Text(
+                              controller.formattedSaldo,
+                              style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 24,
                                 fontWeight: FontWeight.bold,
                               ),
-                            ),
+                            )),
                           ],
                         ),
                       ],
@@ -112,8 +112,8 @@ class IsiSaldoScreen extends StatelessWidget {
                   Text(
                     'Masukkan Nominal',
                     style: Theme.of(context).textTheme.titleMedium!.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 12),
 
@@ -183,9 +183,9 @@ class IsiSaldoScreen extends StatelessWidget {
                       Text(
                         'Nominal Cepat',
                         style:
-                            Theme.of(context).textTheme.titleMedium!.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
+                        Theme.of(context).textTheme.titleMedium!.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -211,21 +211,21 @@ class IsiSaldoScreen extends StatelessWidget {
 
                   // Nominal Options Grid
                   Obx(() => GridView.count(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        crossAxisCount: 3,
-                        childAspectRatio: 2.2,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
-                        children: [
-                          _buildNominalChip(controller, 10000, dark),
-                          _buildNominalChip(controller, 25000, dark),
-                          _buildNominalChip(controller, 50000, dark),
-                          _buildNominalChip(controller, 100000, dark),
-                          _buildNominalChip(controller, 150000, dark),
-                          _buildNominalChip(controller, 200000, dark),
-                        ],
-                      )),
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisCount: 3,
+                    childAspectRatio: 2.2,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    children: [
+                      _buildNominalChip(controller, 10000, dark),
+                      _buildNominalChip(controller, 25000, dark),
+                      _buildNominalChip(controller, 50000, dark),
+                      _buildNominalChip(controller, 100000, dark),
+                      _buildNominalChip(controller, 150000, dark),
+                      _buildNominalChip(controller, 200000, dark),
+                    ],
+                  )),
 
                   const SizedBox(height: 24),
 
@@ -341,12 +341,12 @@ class IsiSaldoScreen extends StatelessWidget {
           ),
           boxShadow: isSelected
               ? [
-                  BoxShadow(
-                    color: TColors.primary.withOpacity(0.3),
-                    blurRadius: 8,
-                    offset: const Offset(0, 4),
-                  ),
-                ]
+            BoxShadow(
+              color: TColors.primary.withOpacity(0.3),
+              blurRadius: 8,
+              offset: const Offset(0, 4),
+            ),
+          ]
               : [],
         ),
         child: Center(
@@ -423,8 +423,8 @@ class IsiSaldoScreen extends StatelessWidget {
                     Text(
                       'Metode Pembayaran',
                       style: Theme.of(context).textTheme.titleLarge!.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Text(
@@ -547,9 +547,9 @@ class IsiSaldoScreen extends StatelessWidget {
         Text(
           title,
           style: Theme.of(context).textTheme.titleSmall!.copyWith(
-                fontWeight: FontWeight.w600,
-                color: Colors.grey[700],
-              ),
+            fontWeight: FontWeight.w600,
+            color: Colors.grey[700],
+          ),
         ),
         const SizedBox(height: 12),
         ...options,

@@ -1,4 +1,5 @@
 import 'package:canteen/bindings/initial_binding.dart';
+import 'package:canteen/data/repositories/order_repository.dart';
 import 'package:canteen/features/authentication/screens/onboarding/onboarding.dart';
 import 'package:canteen/utils/theme/theme.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -42,6 +43,8 @@ class _SplashRedirectState extends State<_SplashRedirect> {
 
   Future<void> _redirect() async {
     final authController = Get.put(AuthController());
+
+    final orderRepository = Get.put(OrderRepository());
 
     // Tunggu Firebase Auth siap
     await Future.delayed(Duration.zero);

@@ -1,22 +1,24 @@
 import 'dart:io';
+import 'package:canteen/common/widgets/loaders/snackbars/custom_snackbar.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:canteen/data/services/cloudinary_service.dart';
 
 class ProfileController extends GetxController {
   static ProfileController get instance => Get.find();
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
-  final FirebaseStorage _storage = FirebaseStorage.instance;
 
   final Rx<File?> profileImageFile = Rx<File?>(null);
   final RxString profileImageUrl = ''.obs;
   final RxString userName = ''.obs;
   final RxString namaStan = ''.obs;
+  final RxString userEmail = ''.obs;
+  final RxBool isStanActive = true.obs;
   final RxBool isLoading = true.obs;
 
   @override
@@ -28,14 +30,14 @@ class ProfileController extends GetxController {
   Future<void> loadUserData() async {
     try {
       isLoading.value = true;
-      User? user = _auth.currentUser;
+      final user = _auth.currentUser;
       if (user == null) return;
 
       DocumentSnapshot? userDoc;
 
-      DocumentSnapshot penjualDoc =
+      final penjualDoc =
       await _firestore.collection('penjual').doc(user.uid).get();
-      DocumentSnapshot pembeliDoc =
+      final pembeliDoc =
       await _firestore.collection('pembeli').doc(user.uid).get();
 
       if (penjualDoc.exists) {
@@ -45,17 +47,20 @@ class ProfileController extends GetxController {
       }
 
       if (userDoc != null && userDoc.exists) {
-        Map<String, dynamic> data = userDoc.data() as Map<String, dynamic>;
-
+        final data = userDoc.data() as Map<String, dynamic>;
         userName.value = data['username'] ?? user.displayName ?? 'Pengguna';
-        namaStan.value = data['shop_name'] ?? 'Stan Penjual';
-        profileImageUrl.value = data['profile_image_url'] ?? user.photoURL ?? '';
+        namaStan.value = data['nama_stan'] ?? 'Stan Penjual';
+        profileImageUrl.value =
+            data['profile_image_url'] ?? user.photoURL ?? '';
+        userEmail.value = user.email ?? data['email'] ?? '';
+        isStanActive.value = data['is_stan_active'] ?? true;
       } else {
         userName.value = user.displayName ?? 'Pengguna';
         profileImageUrl.value = user.photoURL ?? '';
+        userEmail.value = user.email ?? '';
       }
-    } catch (e) {
-      debugPrint('Error loadUserData: $e');
+    } catch (_) {
+      // Gagal load data — tampilan tetap default
     } finally {
       isLoading.value = false;
     }
@@ -73,40 +78,44 @@ class ProfileController extends GetxController {
       if (pickedFile == null) return;
 
       final file = File(pickedFile.path);
-      profileImageFile.value = file; // tampilkan lokal dulu (responsif)
+      profileImageFile.value = file;
 
-      User? user = _auth.currentUser;
+      CustomSnackbar.custom(
+        title: 'Mengupload...',
+        message: 'Sedang menyimpan foto profil',
+        backgroundColor: Colors.blue,
+        icon: Icons.cloud_upload,
+      );
+
+      final user = _auth.currentUser;
       if (user == null) return;
 
-      /// Upload ke Firebase Storage
-      final ref = _storage
-          .ref()
-          .child('profile_images')
-          .child('${user.uid}.jpg');
+      final penjualRef = _firestore.collection('penjual').doc(user.uid);
+      final pembeliRef = _firestore.collection('pembeli').doc(user.uid);
+      final penjualDoc = await penjualRef.get();
+      final pembeliDoc = await pembeliRef.get();
+      final userType = penjualDoc.exists ? 'penjual' : 'pembeli';
 
-      await ref.putFile(file);
-      final downloadUrl = await ref.getDownloadURL();
+      // ✅ Pakai uploadProfileImage() bukan uploadImage()
+      final downloadUrl = await CloudinaryService.uploadProfileImage(
+        file,
+        userId: user.uid,
+        username: userName.value,
+        userType: userType,
+      );
 
-      /// Update Firestore di kedua collection (jaga-jaga)
+      if (downloadUrl == null) throw Exception('Upload gagal');
+
       profileImageUrl.value = downloadUrl;
 
+      // Update Firestore di collection yang sesuai
       final batch = _firestore.batch();
-
-      final penjualRef =
-      _firestore.collection('penjual').doc(user.uid);
-      final pembeliRef =
-      _firestore.collection('pembeli').doc(user.uid);
-
-      DocumentSnapshot penjualDoc = await penjualRef.get();
-      DocumentSnapshot pembeliDoc = await pembeliRef.get();
-
       if (penjualDoc.exists) {
         batch.update(penjualRef, {'profile_image_url': downloadUrl});
       }
       if (pembeliDoc.exists) {
         batch.update(pembeliRef, {'profile_image_url': downloadUrl});
       }
-
       await batch.commit();
 
       Get.snackbar(
@@ -116,11 +125,10 @@ class ProfileController extends GetxController {
         backgroundColor: Colors.green,
         colorText: Colors.white,
       );
-    } catch (e) {
-      debugPrint('Error pickAndUploadImage: $e');
+    } catch (_) {
       Get.snackbar(
         'Gagal',
-        'Foto profil gagal diperbarui: $e',
+        'Foto profil gagal diperbarui',
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: Colors.red,
         colorText: Colors.white,

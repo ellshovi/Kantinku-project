@@ -14,30 +14,63 @@ class StanRepository extends GetxController {
   // Get all stan (dengan atau tanpa filter)
   Future<List<StanModel>> getAllStan({bool? isOpen}) async {
     try {
-      Query query = _db.collection('stan');
+      Query query = _db.collection('penjual');
 
       if (isOpen != null) {
-        query = query.where('isOpen', isEqualTo: isOpen);
+        query = query.where('is_open', isEqualTo: isOpen);
       }
 
       final snapshot = await query.get();
-      return snapshot.docs.map((doc) => StanModel.fromSnapshot(doc)).toList();
+
+      List<StanModel> result = [];
+
+      for (final doc in snapshot.docs) {
+        final stan = StanModel.fromSnapshot(doc);
+
+        final menuSnapshot = await _db
+            .collection('menus')
+            .where('penjual_id', isEqualTo: stan.penjualId)
+            .get();
+
+        result.add(
+          stan.copyWith(
+            jumlahMenu: menuSnapshot.docs.length,
+          ),
+        );
+      }
+
+      return result;
     } catch (e) {
-      print('Error getting stan: $e');
+      print('Error getAllStan: $e');
       return [];
+    }
+  }
+
+  Future<Map<String, String>> getShopNames() async {
+    try {
+      final snapshot = await _db.collection('penjual').get();
+
+      final Map<String, String> result = {};
+
+      for (final doc in snapshot.docs) {
+        result[doc.id] = doc['shopName'] ?? '';
+      }
+
+      return result;
+    } catch (e) {
+      return {};
     }
   }
 
   // Get stan by ID
   Future<StanModel?> getStanById(String stanId) async {
     try {
-      final doc = await _db.collection('stan').doc(stanId).get();
+      final doc = await _db.collection('penjual').doc(stanId).get();
       if (doc.exists) {
         return StanModel.fromSnapshot(doc);
       }
       return null;
     } catch (e) {
-      print('Error getting stan by id: $e');
       return null;
     }
   }
@@ -46,7 +79,7 @@ class StanRepository extends GetxController {
   Future<StanModel?> getStanByPenjualId(String penjualId) async {
     try {
       final snapshot = await _db
-          .collection('stan')
+          .collection('penjual')
           .where('penjual_id', isEqualTo: penjualId)
           .limit(1)
           .get();
@@ -56,7 +89,6 @@ class StanRepository extends GetxController {
       }
       return null;
     } catch (e) {
-      print('Error getting stan by penjual id: $e');
       return null;
     }
   }
@@ -73,9 +105,9 @@ class StanRepository extends GetxController {
       }
 
       final stanData = stan.toJson();
-      stanData['image_url'] = imageUrl;
+      stanData['profile_seller'] = imageUrl;
 
-      final docRef = await _db.collection('stan').add(stanData);
+      final docRef = await _db.collection('penjual').add(stanData);
 
       // Update stan ID
       await docRef.update({'id': docRef.id});
@@ -89,13 +121,13 @@ class StanRepository extends GetxController {
   // Update stan
   Future<void> updateStan(StanModel stan, File? newImageFile) async {
     try {
-      String imageUrl = stan.imageUrl ?? '';
+      String imageUrl = stan.profileSeller ?? '';
 
       if (newImageFile != null) {
         // Hapus gambar lama
-        if (stan.imageUrl != null && stan.imageUrl!.isNotEmpty) {
+        if (stan.profileSeller != null && stan.profileSeller!.isNotEmpty) {
           try {
-            final oldRef = _storage.refFromURL(stan.imageUrl!);
+            final oldRef = _storage.refFromURL(stan.profileSeller!);
             await oldRef.delete();
           } catch (e) {
             print('Gagal hapus gambar lama: $e');
@@ -109,10 +141,10 @@ class StanRepository extends GetxController {
       }
 
       final stanData = stan.toJson();
-      stanData['image_url'] = imageUrl;
+      stanData['profile_seller'] = imageUrl;
       stanData['updated_at'] = Timestamp.now();
 
-      await _db.collection('stan').doc(stan.id).update(stanData);
+      await _db.collection('penjual').doc(stan.id).update(stanData);
     } catch (e) {
       throw 'Gagal update stan: $e';
     }
@@ -121,7 +153,7 @@ class StanRepository extends GetxController {
   // Toggle stan status (buka/tutup)
   Future<void> toggleStanStatus(String stanId, bool isOpen) async {
     try {
-      await _db.collection('stan').doc(stanId).update({
+      await _db.collection('penjual').doc(stanId).update({
         'is_open': isOpen,
         'updated_at': Timestamp.now(),
       });
@@ -132,7 +164,7 @@ class StanRepository extends GetxController {
 
   // Stream all stan (real-time)
   Stream<List<StanModel>> streamAllStan({bool? isOpen}) {
-    Query query = _db.collection('stan');
+    Query query = _db.collection('penjual');
 
     if (isOpen != null) {
       query = query.where('is_open', isEqualTo: isOpen);

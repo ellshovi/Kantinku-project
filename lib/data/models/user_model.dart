@@ -5,35 +5,32 @@ enum UserType { pembeli, penjual }
 class UserModel {
   final String id;
   final String email;
-  final String fullName;
-  final String? profileImageUrl;
+  final String userName;
+  final String? profileBuyer;
   final UserType userType;
   final String? deviceToken;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final double saldo;
 
-  /// Khusus penjual
-  final String? stanId;
-  final String? shopName;
+  // Khusus penjual
   final bool? isStanActive;
   final bool? isSeller;
 
   UserModel({
     required this.id,
     required this.email,
-    required this.fullName,
-    this.profileImageUrl,
+    required this.userName,
+    this.profileBuyer,
     required this.userType,
     this.deviceToken,
     required this.createdAt,
     required this.updatedAt,
-    this.stanId,
-    this.shopName,
+    this.saldo = 0,
     this.isStanActive,
-    this.isSeller
+    this.isSeller,
   });
 
-  /// Getter untuk mengecek apakah user adalah penjual
   bool get isPenjual => userType == UserType.penjual;
   bool get isPembeli => userType == UserType.pembeli;
 
@@ -41,72 +38,65 @@ class UserModel {
     return {
       'id': id,
       'email': email,
-      'username': fullName,
-      'profile_image_url': profileImageUrl,
+      'username': userName,
+      'profile_buyer': profileBuyer,
       'user_type': userType.name,
       'device_token': deviceToken,
       'created_at': Timestamp.fromDate(createdAt),
       'updated_at': Timestamp.fromDate(updatedAt),
-      'stan_id': stanId,
-      'shop_name': shopName,
+      'saldo': saldo,
       'is_stan_active': isStanActive,
       'is_seller': isSeller,
     };
   }
 
-  /// Create from Firestore Document
   factory UserModel.fromSnapshot(DocumentSnapshot snapshot) {
     final data = snapshot.data() as Map<String, dynamic>;
     return UserModel(
       id: snapshot.id,
       email: data['email'] ?? '',
-      fullName: data['username'] ?? '',
-      profileImageUrl: data['profile_image_url'],
+      userName: data['username'] ?? '',
+      profileBuyer: data['profile_buyer'],
       userType: data['user_type'] == 'penjual' ? UserType.penjual : UserType.pembeli,
       deviceToken: data['device_token'],
       createdAt: (data['created_at'] as Timestamp?)?.toDate() ?? DateTime.now(),
       updatedAt: (data['updated_at'] as Timestamp?)?.toDate() ?? DateTime.now(),
-      stanId: data['stan_id'],
-      shopName: data['shop_name'],
+      saldo: (data['saldo'] as num?)?.toDouble() ?? 0.0,
       isStanActive: data['is_stan_active'],
       isSeller: data['is_seller'],
     );
   }
 
-  /// Copy with method
   UserModel copyWith({
     String? email,
-    String? fullName,
-    String? profileImageUrl,
+    String? userName,
+    String? profileBuyer,
     UserType? userType,
     String? deviceToken,
     DateTime? updatedAt,
-    String? stanId,
-    String? shopName,
+    double? saldo,
     bool? isStanActive,
     bool? isSeller,
   }) {
     return UserModel(
       id: id,
       email: email ?? this.email,
-      fullName: fullName ?? this.fullName,
-      profileImageUrl: profileImageUrl ?? this.profileImageUrl,
+      userName: userName ?? this.userName,
+      profileBuyer: profileBuyer ?? this.profileBuyer,
       userType: userType ?? this.userType,
       deviceToken: deviceToken ?? this.deviceToken,
       createdAt: createdAt,
       updatedAt: updatedAt ?? DateTime.now(),
-      stanId: stanId ?? this.stanId,
-      shopName: shopName ?? this.shopName,
+      saldo: saldo ?? this.saldo,
       isStanActive: isStanActive ?? this.isStanActive,
       isSeller: isSeller ?? this.isSeller,
     );
   }
 
-  /// Empty instance
   static UserModel empty() => UserModel(
     id: '',
     email: '',
-    fullName: '',
+    userName: '',
     userType: UserType.pembeli,
     createdAt: DateTime.now(),
     updatedAt: DateTime.now(),

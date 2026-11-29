@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:iconsax/iconsax.dart';
 
+import '../orders/order_detail_seller_screen.dart';
+
 class NotificationsPageSeller extends StatefulWidget {
   const NotificationsPageSeller({super.key});  // ✅ tidak perlu parameter lagi
 
@@ -62,7 +64,7 @@ class _NotificationsPageSellerState extends State<NotificationsPageSeller> {
       notifications.sort((a, b) => b.timestamp.compareTo(a.timestamp));
 
       setState(() {
-        _username = user?.fullName ?? 'Penjual';
+        _username = user?.userName ?? 'Penjual';
         _notifications = notifications;
       });
     } catch (e) {
@@ -305,119 +307,241 @@ class _NotificationsPageSellerState extends State<NotificationsPageSeller> {
   }
 
   Widget _buildNotificationCard(NotificationItem notification, bool dark) {
+    final bool isTunai = notification.paymentMethod == PaymentMethod.tunai;
+    final bool sudahDibayar = notification.paymentStatus == PaymentStatus.sudahDibayar;
+    final bool menunggu = notification.status == OrderStatus.menungguKonfirmasi;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: dark ? Colors.grey[850] : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: !notification.isRead ? TColors.primary.withOpacity(0.3) : Colors.transparent,
+          color: !notification.isRead
+              ? TColors.primary.withOpacity(0.3)
+              : Colors.transparent,
           width: 2,
         ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(dark ? 0.2 : 0.05),
             blurRadius: 10,
-            offset: const Offset(0, 4),
+            offset: const Offset(0, 5),
           ),
         ],
       ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () {
-            setState(() => notification.isRead = true);
-          },
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+      child: Column(                          // ← root adalah Column
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+
+          // === Baris 1: Order ID + unread dot ===
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  notification.orderNumber,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: dark ? Colors.white : Colors.black87,
+                  ),
+                ),
+              ),
+              if (!notification.isRead)
                 Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: notification.statusColor.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(notification.statusIcon, color: notification.statusColor, size: 24),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              notification.orderNumber,
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                                color: dark ? Colors.white : Colors.black87,
-                              ),
-                            ),
-                          ),
-                          if (!notification.isRead)
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: const BoxDecoration(
-                                color: TColors.primary,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        notification.stanName,
-                        style: TextStyle(fontSize: 13, color: dark ? Colors.grey[400] : Colors.grey[600]),
-                      ),
-                      const SizedBox(height: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: notification.statusColor.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          notification.statusLabel,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: notification.statusColor,
-                          ),
-                        ),
-                      ),
-                      if (notification.catatan != null && notification.catatan!.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          notification.catatan!,
-                          style: TextStyle(fontSize: 13, color: dark ? Colors.grey[400] : Colors.grey[600]),
-                        ),
-                      ],
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Icon(Iconsax.clock, size: 12, color: dark ? Colors.grey[400] : Colors.grey[500]),
-                          const SizedBox(width: 4),
-                          Text(
-                            notification.timeAgo,
-                            style: TextStyle(fontSize: 12, color: dark ? Colors.grey[400] : Colors.grey[500]),
-                          ),
-                        ],
-                      ),
-                    ],
+                  width: 10,
+                  height: 10,
+                  decoration: const BoxDecoration(
+                    color: TColors.primary,
+                    shape: BoxShape.circle,
                   ),
                 ),
-              ],
+            ],
+          ),
+          const SizedBox(height: 4),         // ← SizedBox di Column, bukan Row
+
+          // === Nama pembeli ===
+          Text(
+            notification.pembeliName,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: dark ? Colors.grey[400] : Colors.grey[600],
             ),
           ),
-        ),
+          const SizedBox(height: 10),
+
+          // === Badge status + metode bayar ===
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              _buildBadge(
+                icon: notification.statusIcon,
+                label: notification.statusLabel,
+                color: notification.statusColor,
+              ),
+              _buildBadge(
+                icon: isTunai ? Iconsax.money : Iconsax.wallet,
+                label: isTunai ? 'Tunai' : 'Saldo',
+                color: isTunai ? Colors.green : Colors.blue,
+              ),
+              if (sudahDibayar)
+                _buildBadge(
+                  icon: Iconsax.tick_circle,
+                  label: 'Sudah Dibayar',
+                  color: Colors.teal,
+                ),
+            ],
+          ),
+
+          // === Catatan opsional ===
+          if (notification.catatan != null && notification.catatan!.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              notification.catatan!,
+              style: TextStyle(
+                fontSize: 12,
+                color: dark ? Colors.grey[400] : Colors.grey[600],
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+
+          // === Waktu ===
+          Row(
+            children: [
+              Icon(Iconsax.clock,
+                  size: 12,
+                  color: dark ? Colors.grey[400] : Colors.grey[500]),
+              const SizedBox(width: 4),
+              Text(
+                notification.timeAgo,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: dark ? Colors.grey[400] : Colors.grey[500],
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 12),
+          const Divider(height: 1),
+          const SizedBox(height: 12),
+
+          // === Tombol aksi ===
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    setState(() => notification.isRead = true);
+                    Get.to(() => OrderDetailSellerScreen(orderId: notification.id));
+                  },
+                  icon: const Icon(Iconsax.eye, size: 15),
+                  label: const Text('Lihat Detail',
+                      style: TextStyle(fontSize: 12)),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: TColors.primary,
+                    side: BorderSide(color: TColors.primary.withOpacity(0.4)),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              ),
+              if (menunggu)
+                const SizedBox(width: 8),
+              if (menunggu)
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: () => _konfirmasiPesanan(notification),
+                    icon: const Icon(Iconsax.tick_circle, size: 15),
+                    label: const Text('Konfirmasi',
+                        style: TextStyle(fontSize: 12)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: TColors.primary,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
       ),
     );
+  }
+
+  Widget _buildBadge({
+    required IconData icon,
+    required String label,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: color),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _konfirmasiPesanan(NotificationItem notification) async {
+    try {
+      // Update Firestore
+      await _orderRepository.updateOrderStatus(
+        notification.id,
+        OrderStatus.dikonfirmasi,
+      );
+
+      // Update lokal supaya UI langsung berubah
+      final idx = _notifications.indexWhere((n) => n.id == notification.id);
+      if (idx != -1) {
+        setState(() {
+          _notifications[idx] = _notifications[idx].copyWith(
+            status: OrderStatus.dikonfirmasi,
+            isRead: true,
+          );
+        });
+      }
+
+      Get.snackbar(
+        'Berhasil',
+        'Pesanan ${notification.orderNumber} dikonfirmasi',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.green,
+        colorText: Colors.white,
+        icon: const Icon(Iconsax.tick_circle, color: Colors.white),
+      );
+    } catch (e) {
+      Get.snackbar(
+        'Gagal',
+        'Tidak bisa konfirmasi: $e',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
+    }
   }
 
   Widget _buildEmptyState(bool dark) {

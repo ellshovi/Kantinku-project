@@ -6,7 +6,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:get/get.dart';
 import 'dart:convert';
 
-import '../data/repositories/user_repository.dart';
+import '../repositories/user_repository.dart';
 
 class NotificationService extends GetxController {
   static NotificationService get instance => Get.find();

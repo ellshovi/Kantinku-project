@@ -6,6 +6,7 @@ import 'package:canteen/features/kantin/pembeli/models/category_model.dart';
 import 'package:canteen/features/kantin/pembeli/screens/carts/cart_screen.dart';
 import 'package:canteen/features/kantin/controllers/stan_controller.dart';
 import 'package:canteen/utils/helpers/helper_functions.dart';
+import 'package:canteen/features/kantin/pembeli/screens/home/category/category_menu_screen.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -14,6 +15,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../../utils/constants/colors.dart';
 import '../../controllers/cart_controller.dart';
+import '../../controllers/saldo_controller.dart';
 import '../../widgets/product_widget/product_stan.dart';
 
 class HomepageBuyer extends StatefulWidget {
@@ -26,15 +28,14 @@ class HomepageBuyer extends StatefulWidget {
 class _HomepageBuyerState extends State<HomepageBuyer> {
   late final List<CategoryModel> categories;
   final CartController cartController = Get.put(CartController());
+  final SaldoController saldoController = Get.put(SaldoController());
   final GoogleSignInController googleSignInController =
   Get.put(GoogleSignInController());
   final StanController stanController = Get.put(StanController());
 
-  // Search controller dan state
   final TextEditingController searchController = TextEditingController();
   String searchQuery = '';
 
-  // Cache untuk menyimpan data menu
   Map<String, List<String>> stanMenuCache = {};
   bool isLoadingMenu = false;
 
@@ -49,7 +50,6 @@ class _HomepageBuyerState extends State<HomepageBuyer> {
     categories = CategoryModel.categories;
   }
 
-  // Load semua menu dari Firestore
   Future<void> loadAllMenus() async {
     if (isLoadingMenu) return;
 
@@ -58,44 +58,22 @@ class _HomepageBuyerState extends State<HomepageBuyer> {
 
       final FirebaseFirestore db = FirebaseFirestore.instance;
 
-      // Ambil semua items dari db_kantin/Makanan/items
-      final itemsSnapshot = await db
-          .collection('db_kantin')
-          .doc('Makanan')
-          .collection('items')
-          .get();
-
-      // Fallback: Cek juga collection menus jika ada
+      // Baca dari koleksi 'menus' dengan field yang benar
       final menusSnapshot = await db.collection('menus').get();
 
       Map<String, List<String>> tempCache = {};
 
-      // Process items dari db_kantin
-      for (var doc in itemsSnapshot.docs) {
-        final data = doc.data();
-        final penjualId = data['penjual_id'] as String?;
-        final itemTitle = (data['title'] as String?)?.toLowerCase() ?? '';
-
-        if (penjualId != null && itemTitle.isNotEmpty) {
-          if (!tempCache.containsKey(penjualId)) {
-            tempCache[penjualId] = [];
-          }
-          tempCache[penjualId]!.add(itemTitle);
-        }
-      }
-
-      // Process dari collection menus (fallback)
       for (var doc in menusSnapshot.docs) {
         final data = doc.data();
-        final penjualId = data['sellerUID'] as String?;
-        final menuTitle = (data['menuTitle'] as String?)?.toLowerCase() ?? '';
+        final penjualId = data['penjual_id'] as String?;
+        final namaMenu = (data['nama_menu'] as String?)?.toLowerCase() ?? '';
 
-        if (penjualId != null && menuTitle.isNotEmpty) {
+        if (penjualId != null && namaMenu.isNotEmpty) {
           if (!tempCache.containsKey(penjualId)) {
             tempCache[penjualId] = [];
           }
-          if (!tempCache[penjualId]!.contains(menuTitle)) {
-            tempCache[penjualId]!.add(menuTitle);
+          if (!tempCache[penjualId]!.contains(namaMenu)) {
+            tempCache[penjualId]!.add(namaMenu);
           }
         }
       }
@@ -104,11 +82,7 @@ class _HomepageBuyerState extends State<HomepageBuyer> {
         stanMenuCache = tempCache;
         isLoadingMenu = false;
       });
-
-      print('✅ Menu cache loaded: ${stanMenuCache.length} stan dengan menu');
-
     } catch (e) {
-      print('❌ Error loading menus: $e');
       setState(() => isLoadingMenu = false);
     }
   }
@@ -253,7 +227,7 @@ class _HomepageBuyerState extends State<HomepageBuyer> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Halo, Selamat Datang 👋',
+                            'Halo, Selamat Datang!',
                             style: Theme.of(context)
                                 .textTheme
                                 .headlineSmall!
@@ -385,14 +359,14 @@ class _HomepageBuyerState extends State<HomepageBuyer> {
                                         ),
                                       ),
                                       const SizedBox(height: 8),
-                                      const Text(
-                                        'Rp 50.000',
-                                        style: TextStyle(
+                                      Obx(() => Text(
+                                        saldoController.formattedSaldo,
+                                        style: const TextStyle(
                                           color: Colors.white,
                                           fontSize: 28,
                                           fontWeight: FontWeight.bold,
                                         ),
-                                      ),
+                                      )),
                                     ],
                                   ),
                                   Container(
@@ -454,10 +428,7 @@ class _HomepageBuyerState extends State<HomepageBuyer> {
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                          TextButton(
-                            onPressed: () {},
-                            child: const Text('Lihat Semua'),
-                          ),
+
                         ],
                       ),
                     ),
@@ -474,71 +445,69 @@ class _HomepageBuyerState extends State<HomepageBuyer> {
                         itemBuilder: (context, index) {
                           final category = CategoryModel.categories[index];
 
-                          /// Mapping icon untuk setiap kategori
                           IconData categoryIcon;
                           Color iconColor;
+                          String kategori = '';
+                          String title = '';
 
-                          if (category.title
-                              .toLowerCase()
-                              .contains('makanan')) {
+                          if (category.title.toLowerCase().contains('makanan')) {
                             categoryIcon = Iconsax.cake;
                             iconColor = Colors.orange;
-                          } else if (category.title
-                              .toLowerCase()
-                              .contains('minuman')) {
+                            kategori = 'makanan';
+                            title = 'Daftar Makanan';
+                          } else if (category.title.toLowerCase().contains('minuman')) {
                             categoryIcon = Iconsax.coffee;
                             iconColor = Colors.blue;
-                          } else if (category.title
-                              .toLowerCase()
-                              .contains('camilan')) {
+                            kategori = 'minuman';
+                            title = 'Daftar Minuman';
+                          } else if (category.title.toLowerCase().contains('camilan')) {
                             categoryIcon = Iconsax.cake;
                             iconColor = Colors.pink;
+                            kategori = 'camilan';
+                            title = 'Daftar Camilan';
                           } else {
                             categoryIcon = Iconsax.category;
                             iconColor = TColors.primary;
                           }
 
-                          return Container(
-                            width: 85,
-                            margin: const EdgeInsets.only(right: 16),
-                            child: Column(
-                              children: [
-                                /// Kategori Container
-                                Container(
-                                  width: 70,
-                                  height: 70,
-                                  decoration: BoxDecoration(
-                                    color: dark
-                                        ? const Color.fromRGBO(28, 28, 28, 1)
-                                        : Colors.white,
-                                    borderRadius: BorderRadius.circular(16),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black
-                                            .withOpacity(dark ? 0.3 : 0.08),
-                                        blurRadius: 10,
-                                        offset: const Offset(0, 5),
-                                      ),
-                                    ],
+                          return GestureDetector(
+                            onTap: () {
+                              if (kategori.isNotEmpty) {
+                                Get.to(
+                                      () => CategoryMenuScreen(
+                                    title: title,
+                                    subCollection: kategori,
                                   ),
-                                  child: Icon(
-                                    categoryIcon,
-                                    color: iconColor,
-                                    size: 32,
+                                );
+                              }
+                            },
+                            child: Container(
+                              width: 85,
+                              margin: const EdgeInsets.only(right: 16),
+                              child: Column(
+                                children: [
+                                  Container(
+                                    width: 70,
+                                    height: 70,
+                                    decoration: BoxDecoration(
+                                      color: dark
+                                          ? const Color.fromRGBO(28, 28, 28, 1)
+                                          : Colors.white,
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    child: Icon(
+                                      categoryIcon,
+                                      color: iconColor,
+                                      size: 32,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  category.title,
-                                  textAlign: TextAlign.center,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    category.title,
+                                    textAlign: TextAlign.center,
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           );
                         },
@@ -781,12 +750,12 @@ class _HomepageBuyerState extends State<HomepageBuyer> {
                                       CrossAxisAlignment.center,
                                       children: [
                                         /// Gambar stan atau icon
-                                        (stan.imageUrl ?? '').isNotEmpty
+                                        (stan.profileSeller ?? '').isNotEmpty
                                             ? ClipRRect(
                                           borderRadius:
                                           BorderRadius.circular(50),
                                           child: CachedNetworkImage(
-                                            imageUrl: stan.imageUrl ?? '',
+                                            imageUrl: stan.profileSeller ?? '',
                                             width: 70,
                                             height: 70,
                                             fit: BoxFit.cover,

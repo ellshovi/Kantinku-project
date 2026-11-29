@@ -8,6 +8,7 @@ import '../../../../../data/models/menu_model.dart';
 import '../../../../../data/repositories/menu_repository.dart';
 import '../../../../../utils/constants/colors.dart';
 import '../add_menus/add_menus.dart';
+import '../../controllers/add_menu_controller.dart';
 
 class ManageMenuScreen extends StatefulWidget {
   const ManageMenuScreen({super.key});
@@ -16,13 +17,19 @@ class ManageMenuScreen extends StatefulWidget {
   State<ManageMenuScreen> createState() => _ManageMenuScreenState();
 }
 
-class _ManageMenuScreenState extends State<ManageMenuScreen> with SingleTickerProviderStateMixin {
+class _ManageMenuScreenState extends State<ManageMenuScreen>
+    with SingleTickerProviderStateMixin {
   final MenuRepository _menuRepository = Get.find<MenuRepository>();
   late TabController _tabController;
   String _searchQuery = '';
   String _selectedCategory = 'Semua';
 
-  final List<String> _categories = ['Semua', 'Makanan', 'Minuman', 'Camilan', 'Paket'];
+  final List<String> _categories = [
+    'Semua',
+    'Makanan',
+    'Minuman',
+    'Camilan',
+  ];
 
   @override
   void initState() {
@@ -36,6 +43,30 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> with SingleTickerPr
     super.dispose();
   }
 
+  void _goToAddMenu() {
+    Get.to(
+          () => const AddMenus(),
+      binding: BindingsBuilder(() {
+        Get.put(AddMenuController());
+      }),
+    );
+  }
+
+  void _goToEditMenu(MenuModel menu) {
+    if (Get.isRegistered<AddMenuController>()) {
+      Get.delete<AddMenuController>(force: true);
+    }
+
+    Get.to(
+          () => const AddMenus(),
+      binding: BindingsBuilder(() {
+        final controller = Get.put(AddMenuController());
+
+        controller.setEditMenu(menu); // langsung
+      }),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final dark = HelperFunctions.isDarkMode(context);
@@ -43,9 +74,7 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> with SingleTickerPr
 
     if (currentUser == null) {
       return const Scaffold(
-        body: Center(
-          child: Text('Silakan login terlebih dahulu'),
-        ),
+        body: Center(child: Text('Silakan login terlebih dahulu')),
       );
     }
 
@@ -53,16 +82,13 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> with SingleTickerPr
       backgroundColor: dark ? TColors.black : Colors.grey[50],
       body: Column(
         children: [
-          // Header dengan Gradient
+          // Header
           Container(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [
-                  TColors.primary,
-                  TColors.primary.withOpacity(0.8),
-                ],
+                colors: [TColors.primary, TColors.primary.withOpacity(0.8)],
               ),
             ),
             child: SafeArea(
@@ -120,7 +146,7 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> with SingleTickerPr
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: IconButton(
-                            onPressed: () => Get.to(() => const AddMenus()),
+                            onPressed: _goToAddMenu,
                             icon: const Icon(
                               Iconsax.add,
                               color: Colors.white,
@@ -151,9 +177,7 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> with SingleTickerPr
                       ),
                       child: TextField(
                         onChanged: (value) {
-                          setState(() {
-                            _searchQuery = value.toLowerCase();
-                          });
+                          setState(() => _searchQuery = value.toLowerCase());
                         },
                         decoration: InputDecoration(
                           hintText: 'Cari menu...',
@@ -186,14 +210,11 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> with SingleTickerPr
                       itemBuilder: (context, index) {
                         final category = _categories[index];
                         final isSelected = _selectedCategory == category;
-
                         return Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: GestureDetector(
                             onTap: () {
-                              setState(() {
-                                _selectedCategory = category;
-                              });
+                              setState(() => _selectedCategory = category);
                             },
                             child: Container(
                               padding: const EdgeInsets.symmetric(
@@ -274,7 +295,7 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> with SingleTickerPr
             child: TabBarView(
               controller: _tabController,
               children: [
-                _buildMenuList(currentUser.uid, showAvailableOnly: false),
+                _buildMenuList(currentUser.uid, showUnavailableOnly: false),
                 _buildMenuList(currentUser.uid, showUnavailableOnly: true),
               ],
             ),
@@ -282,31 +303,29 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> with SingleTickerPr
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => Get.to(() => const AddMenus()),
+        onPressed: _goToAddMenu,
         backgroundColor: TColors.primary,
         elevation: 4,
         icon: const Icon(Iconsax.add, color: Colors.white),
         label: const Text(
           'Tambah Menu',
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
       ),
     );
   }
 
-  Widget _buildMenuList(String penjualId, {bool showAvailableOnly = false, bool showUnavailableOnly = false}) {
+  Widget _buildMenuList(
+      String penjualId, {
+        required bool showUnavailableOnly,
+      }) {
     final dark = HelperFunctions.isDarkMode(context);
 
     return StreamBuilder<List<MenuModel>>(
       stream: _menuRepository.watchMenusByPenjualId(penjualId),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: FoodLoadingAnimation(),
-          );
+          return const Center(child: FoodLoadingAnimation());
         }
 
         if (snapshot.hasError) {
@@ -322,11 +341,8 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> with SingleTickerPr
                       color: Colors.red.withOpacity(0.1),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(
-                      Iconsax.info_circle,
-                      size: 48,
-                      color: Colors.red[400],
-                    ),
+                    child: Icon(Iconsax.info_circle,
+                        size: 48, color: Colors.red[400]),
                   ),
                   const SizedBox(height: 20),
                   Text(
@@ -340,10 +356,7 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> with SingleTickerPr
                   const SizedBox(height: 8),
                   Text(
                     'Gagal memuat data menu',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.grey[600],
-                    ),
+                    style: TextStyle(fontSize: 14, color: Colors.grey[600]),
                     textAlign: TextAlign.center,
                   ),
                 ],
@@ -365,11 +378,8 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> with SingleTickerPr
                       color: TColors.primary.withOpacity(0.1),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
-                      Iconsax.box,
-                      size: 56,
-                      color: TColors.primary,
-                    ),
+                    child: const Icon(Iconsax.box,
+                        size: 56, color: TColors.primary),
                   ),
                   const SizedBox(height: 24),
                   Text(
@@ -383,28 +393,23 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> with SingleTickerPr
                   const SizedBox(height: 8),
                   Text(
                     'Mulai tambahkan menu pertama Anda\nuntuk memulai berjualan',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.grey[600],
-                    ),
+                    style:
+                    TextStyle(fontSize: 14, color: Colors.grey[600]),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 32),
                   ElevatedButton.icon(
-                    onPressed: () => Get.to(() => const AddMenus()),
+                    onPressed: _goToAddMenu,
                     icon: const Icon(Iconsax.add, size: 20),
                     label: const Text('Tambah Menu'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: TColors.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 32,
-                        vertical: 16,
-                      ),
+                          horizontal: 32, vertical: 16),
                       elevation: 2,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                          borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
                 ],
@@ -415,20 +420,26 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> with SingleTickerPr
 
         var menus = snapshot.data!;
 
-        if (showAvailableOnly) {
-          menus = menus.where((menu) => menu.isAvailable).toList();
-        } else if (showUnavailableOnly) {
-          menus = menus.where((menu) => !menu.isAvailable).toList();
+        // Filter tersedia / tidak tersedia
+        if (showUnavailableOnly) {
+          menus = menus.where((m) => !m.isAvailable).toList();
         }
 
+        // Filter kategori
         if (_selectedCategory != 'Semua') {
-          menus = menus.where((menu) => menu.kategori == _selectedCategory).toList();
+          menus = menus
+              .where((m) =>
+          m.kategori.toLowerCase() ==
+              _selectedCategory.toLowerCase())
+              .toList();
         }
 
+        // Filter pencarian
         if (_searchQuery.isNotEmpty) {
-          menus = menus.where((menu) =>
-              menu.namaMenu.toLowerCase().contains(_searchQuery)
-          ).toList();
+          menus = menus
+              .where((m) =>
+              m.namaMenu.toLowerCase().contains(_searchQuery))
+              .toList();
         }
 
         if (menus.isEmpty) {
@@ -444,11 +455,8 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> with SingleTickerPr
                       color: Colors.grey.withOpacity(0.1),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(
-                      Iconsax.search_normal,
-                      size: 48,
-                      color: Colors.grey[400],
-                    ),
+                    child: Icon(Iconsax.search_normal,
+                        size: 48, color: Colors.grey[400]),
                   ),
                   const SizedBox(height: 20),
                   Text(
@@ -462,10 +470,8 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> with SingleTickerPr
                   const SizedBox(height: 8),
                   Text(
                     'Coba gunakan kata kunci lain',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.grey[600],
-                    ),
+                    style:
+                    TextStyle(fontSize: 14, color: Colors.grey[600]),
                   ),
                 ],
               ),
@@ -474,17 +480,13 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> with SingleTickerPr
         }
 
         return RefreshIndicator(
-          onRefresh: () async {
-            setState(() {});
-          },
+          onRefresh: () async => setState(() {}),
           color: TColors.primary,
           child: ListView.builder(
             padding: const EdgeInsets.all(16),
             itemCount: menus.length,
-            itemBuilder: (context, index) {
-              final menu = menus[index];
-              return _buildMenuCard(menu, dark);
-            },
+            itemBuilder: (context, index) =>
+                _buildMenuCard(menus[index], dark),
           ),
         );
       },
@@ -509,17 +511,15 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> with SingleTickerPr
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(20),
-          onTap: () {
-            // Optional: Navigate to detail page
-          },
+          onTap: () {},
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Image
+                // Gambar
                 Hero(
-                  tag: 'menu-${menu.id}',
+                  tag: 'menu-${menu.menuId}',
                   child: Container(
                     width: 100,
                     height: 100,
@@ -536,17 +536,15 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> with SingleTickerPr
                     ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(16),
-                      child: menu.imageUrl!.isNotEmpty
+                      child: menu.fotoMenu.isNotEmpty
                           ? Image.network(
-                        menu.imageUrl!,
+                        menu.fotoMenu,
                         fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
-                          return const Icon(
-                            Iconsax.cake,
-                            size: 36,
-                            color: TColors.primary,
-                          );
-                        },
+                        errorBuilder: (_, __, ___) => const Icon(
+                          Iconsax.cake,
+                          size: 36,
+                          color: TColors.primary,
+                        ),
                       )
                           : const Icon(
                         Iconsax.cake,
@@ -582,7 +580,9 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> with SingleTickerPr
                             width: 8,
                             height: 8,
                             decoration: BoxDecoration(
-                              color: menu.isAvailable ? Colors.green : Colors.red,
+                              color: menu.isAvailable
+                                  ? Colors.green
+                                  : Colors.red,
                               shape: BoxShape.circle,
                             ),
                           ),
@@ -592,15 +592,14 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> with SingleTickerPr
 
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
+                            horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
                           color: TColors.primary.withOpacity(0.1),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          menu.kategori.name[0].toUpperCase() + menu.kategori.name.substring(1),
+                          menu.kategori[0].toUpperCase() +
+                              menu.kategori.substring(1),
                           style: const TextStyle(
                             fontSize: 11,
                             color: TColors.primary,
@@ -611,7 +610,7 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> with SingleTickerPr
                       const SizedBox(height: 8),
 
                       Text(
-                        'Rp ${menu.harga.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}',
+                        'Rp ${menu.harga.toInt().toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')}',
                         style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
@@ -646,29 +645,17 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> with SingleTickerPr
                           ),
                           const Spacer(),
 
-                          // Action buttons
+                          // Tombol Edit — sekarang berfungsi!
                           _buildActionButton(
                             icon: Iconsax.edit,
                             color: Colors.blue,
-                            onTap: () {
-                              Get.snackbar(
-                                'Info',
-                                'Fitur Edit akan segera tersedia',
-                                snackPosition: SnackPosition.BOTTOM,
-                                backgroundColor: Colors.blue,
-                                colorText: Colors.white,
-                                margin: const EdgeInsets.all(16),
-                                borderRadius: 12,
-                              );
-                            },
+                            onTap: () => _goToEditMenu(menu),
                           ),
                           const SizedBox(width: 6),
                           _buildActionButton(
                             icon: Iconsax.trash,
                             color: Colors.red,
-                            onTap: () {
-                              _showDeleteDialog(menu);
-                            },
+                            onTap: () => _showDeleteDialog(menu),
                           ),
                         ],
                       ),
@@ -696,11 +683,7 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> with SingleTickerPr
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.all(8),
-          child: Icon(
-            icon,
-            color: color,
-            size: 18,
-          ),
+          child: Icon(icon, color: color, size: 18),
         ),
       ),
     );
@@ -709,43 +692,44 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> with SingleTickerPr
   void _showDeleteDialog(MenuModel menu) {
     Get.dialog(
       AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
-        title: const Text(
-          'Hapus Menu',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Hapus Menu',
+            style: TextStyle(fontWeight: FontWeight.bold)),
         content: Text(
-          'Apakah Anda yakin ingin menghapus "${menu.namaMenu}"?',
-        ),
+            'Apakah Anda yakin ingin menghapus "${menu.namaMenu}"?'),
         actions: [
           TextButton(
             onPressed: () => Get.back(),
-            child: Text(
-              'Batal',
-              style: TextStyle(color: Colors.grey[600]),
-            ),
+            child: Text('Batal',
+                style: TextStyle(color: Colors.grey[600])),
           ),
-          ElevatedButton(
-            onPressed: () {
+          TextButton(
+            onPressed: () async {
               Get.back();
-              Get.snackbar(
-                'Info',
-                'Fitur Hapus akan segera tersedia',
-                snackPosition: SnackPosition.BOTTOM,
-                backgroundColor: Colors.red,
-                colorText: Colors.white,
-                margin: const EdgeInsets.all(16),
-                borderRadius: 12,
-              );
+              try {
+                await _menuRepository.deleteMenu(menu.menuId);
+                Get.snackbar(
+                  'Berhasil', 'Menu berhasil dihapus',
+                  snackPosition: SnackPosition.BOTTOM,
+                  backgroundColor: Colors.green,
+                  colorText: Colors.white,
+                );
+              } catch (e) {
+                Get.snackbar(
+                  'Error', e.toString(),
+                  snackPosition: SnackPosition.BOTTOM,
+                  backgroundColor: Colors.red,
+                  colorText: Colors.white,
+                );
+              }
             },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
+            style: TextButton.styleFrom(
               foregroundColor: Colors.white,
+              backgroundColor: Colors.red,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
+                  borderRadius: BorderRadius.circular(12)),
+              padding:
+              const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
             ),
             child: const Text('Hapus'),
           ),

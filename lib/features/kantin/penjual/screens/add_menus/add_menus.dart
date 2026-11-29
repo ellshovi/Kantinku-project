@@ -11,47 +11,91 @@ class AddMenus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final controller = Get.put(AddMenuController());
+    // Ambil controller yang sudah di-put sebelumnya dari ManageMenuScreen
+    // (baik mode tambah maupun edit)
+    final controller = Get.find<AddMenuController>();
     final dark = HelperFunctions.isDarkMode(context);
 
-    final List<String> categories = [
-      'Makanan',
-      'Minuman',
-      'Camilan',
-      'Paket',
-    ];
+    final List<String> categories = ['Makanan', 'Minuman', 'Camilan'];
 
     return Scaffold(
       backgroundColor: dark ? TColors.black : Colors.grey[50],
-      appBar: AppBar(
-        backgroundColor: TColors.primary,
-        elevation: 0,
-        leading: IconButton(
-          onPressed: () => Get.back(),
-          icon: const Icon(
-            Icons.arrow_back_ios_new,
-            size: 20,
-            color: Colors.white,
-          ),
-        ),
-        title: const Text(
-          'Tambah Menu Baru',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
       body: Column(
         children: [
+          // ── HEADER ──────────────────────────────────────────────────────
+          Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  TColors.primary,
+                  TColors.primary.withOpacity(0.8),
+                ],
+              ),
+            ),
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                child: Row(
+                  children: [
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: IconButton(
+                        onPressed: () => Get.back(),
+                        icon: const Icon(
+                          Icons.arrow_back_ios_new,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                        padding: const EdgeInsets.all(8),
+                        constraints: const BoxConstraints(),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+
+                    // Judul & subjudul dinamis (Add vs Edit)
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            controller.pageTitle,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            controller.pageSubtitle,
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // ── FORM ────────────────────────────────────────────────────────
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Upload Image Section
+                  // Foto Menu
                   Text(
                     'Foto Menu',
                     style: Theme.of(context).textTheme.titleMedium!.copyWith(
@@ -60,95 +104,93 @@ class AddMenus extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
 
-                  Obx(() => GestureDetector(
-                    onTap: controller.pickMenuImage,
-                    child: Container(
-                      width: double.infinity,
-                      height: 200,
-                      decoration: BoxDecoration(
-                        color: dark ? Colors.grey[800] : Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: dark
-                              ? Colors.grey[700]!
-                              : Colors.grey[300]!,
-                          width: 2,
+                  Obx(() {
+                    final hasNewFile = controller.menuImage.value != null;
+                    final hasOldUrl  = controller.menuImageUrl.value.isNotEmpty;
+
+                    return GestureDetector(
+                      onTap: controller.pickMenuImage,
+                      child: Container(
+                        width: double.infinity,
+                        height: 200,
+                        decoration: BoxDecoration(
+                          color: dark ? Colors.grey[800] : Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: dark ? Colors.grey[700]! : Colors.grey[300]!,
+                            width: 2,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.05),
+                              blurRadius: 10,
+                              offset: const Offset(0, 5),
+                            ),
+                          ],
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.05),
-                            blurRadius: 10,
-                            offset: const Offset(0, 5),
+                        child: hasNewFile
+                        // Gambar baru dipilih dari galeri
+                            ? _imageStack(
+                          child: Image.file(
+                            controller.menuImage.value!,
+                            fit: BoxFit.cover,
+                            width: double.infinity,
+                            height: double.infinity,
                           ),
-                        ],
-                      ),
-                      child: controller.menuImage.value != null
-                          ? Stack(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(18),
-                            child: Image.file(
-                              controller.menuImage.value!,
-                              width: double.infinity,
-                              height: double.infinity,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                          Positioned(
-                            top: 12,
-                            right: 12,
-                            child: Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withOpacity(0.6),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Iconsax.edit,
-                                color: Colors.white,
-                                size: 20,
-                              ),
-                            ),
-                          ),
-                        ],
-                      )
-                          : Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color:
-                              TColors.primary.withOpacity(0.1),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Iconsax.gallery_add,
+                        )
+                            : hasOldUrl
+                        // Gambar lama dari Cloudinary (mode edit)
+                            ? _imageStack(
+                          child: Image.network(
+                            controller.menuImageUrl.value,
+                            fit: BoxFit.cover,
+                            width: double.infinity,
+                            height: double.infinity,
+                            errorBuilder: (_, __, ___) => const Icon(
+                              Iconsax.gallery_slash,
                               size: 40,
                               color: TColors.primary,
                             ),
                           ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'Tap untuk upload foto',
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: Colors.grey[600],
-                              fontWeight: FontWeight.w500,
+                        )
+                        // Placeholder upload
+                            : Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: TColors.primary.withOpacity(0.1),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Iconsax.gallery_add,
+                                size: 40,
+                                color: TColors.primary,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Maksimal 5MB (JPG, PNG)',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey[500],
+                            const SizedBox(height: 12),
+                            Text(
+                              'Tap untuk upload foto',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: Colors.grey[600],
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 4),
+                            Text(
+                              'Maksimal 5MB (JPG, PNG)',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey[500],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  )),
+                    );
+                  }),
 
                   const SizedBox(height: 32),
 
@@ -183,22 +225,28 @@ class AddMenus extends StatelessWidget {
                     children: categories.map((category) {
                       final isSelected =
                           controller.selectedCategory.value == category;
-                      IconData categoryIcon;
 
-                      if (category == 'Makanan') {
-                        categoryIcon = Icons.food_bank;
-                      } else if (category   == 'Minuman') {
-                        categoryIcon = Icons.coffee;
-                      } else if (category == 'Camilan') {
-                        categoryIcon = Iconsax.cake;
-                      } else {
-                        categoryIcon = Iconsax.box;
+                      final IconData categoryIcon;
+
+                      switch (category) {
+                        case 'Makanan':
+                          categoryIcon = Icons.food_bank;
+                          break;
+
+                        case 'Minuman':
+                          categoryIcon = Icons.coffee;
+                          break;
+
+                        case 'Camilan':
+                          categoryIcon = Iconsax.cake;
+                          break;
+
+                        default:
+                          categoryIcon = Icons.food_bank;
                       }
 
                       return GestureDetector(
-                        onTap: () {
-                          controller.selectedCategory.value = category;
-                        },
+                        onTap: () => controller.selectedCategory.value = category,
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 200),
                           padding: const EdgeInsets.symmetric(
@@ -208,23 +256,18 @@ class AddMenus extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: isSelected
                                 ? TColors.primary
-                                : (dark
-                                ? Colors.grey[800]
-                                : Colors.white),
+                                : (dark ? Colors.grey[800] : Colors.white),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
                               color: isSelected
                                   ? TColors.primary
-                                  : (dark
-                                  ? Colors.grey[700]!
-                                  : Colors.grey[300]!),
+                                  : (dark ? Colors.grey[700]! : Colors.grey[300]!),
                               width: isSelected ? 2 : 1,
                             ),
                             boxShadow: isSelected
                                 ? [
                               BoxShadow(
-                                color: TColors.primary
-                                    .withOpacity(0.3),
+                                color: TColors.primary.withOpacity(0.3),
                                 blurRadius: 8,
                                 offset: const Offset(0, 4),
                               ),
@@ -239,9 +282,7 @@ class AddMenus extends StatelessWidget {
                                 size: 18,
                                 color: isSelected
                                     ? Colors.white
-                                    : (dark
-                                    ? Colors.white70
-                                    : Colors.black87),
+                                    : (dark ? Colors.white70 : Colors.black87),
                               ),
                               const SizedBox(width: 8),
                               Text(
@@ -251,9 +292,7 @@ class AddMenus extends StatelessWidget {
                                   fontWeight: FontWeight.w600,
                                   color: isSelected
                                       ? Colors.white
-                                      : (dark
-                                      ? Colors.white
-                                      : Colors.black87),
+                                      : (dark ? Colors.white : Colors.black87),
                                 ),
                               ),
                             ],
@@ -265,7 +304,7 @@ class AddMenus extends StatelessWidget {
 
                   const SizedBox(height: 24),
 
-                  // Harga dan Stok
+                  // Harga & Stok
                   Row(
                     children: [
                       Expanded(
@@ -277,9 +316,7 @@ class AddMenus extends StatelessWidget {
                               style: Theme.of(context)
                                   .textTheme
                                   .titleMedium!
-                                  .copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
+                                  .copyWith(fontWeight: FontWeight.bold),
                             ),
                             const SizedBox(height: 12),
                             _buildTextField(
@@ -303,9 +340,7 @@ class AddMenus extends StatelessWidget {
                               style: Theme.of(context)
                                   .textTheme
                                   .titleMedium!
-                                  .copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
+                                  .copyWith(fontWeight: FontWeight.bold),
                             ),
                             const SizedBox(height: 12),
                             _buildTextField(
@@ -351,10 +386,8 @@ class AddMenus extends StatelessWidget {
                       maxLines: 4,
                       decoration: InputDecoration(
                         hintText: 'Deskripsikan menu Anda...',
-                        hintStyle: TextStyle(
-                          color: Colors.grey[400],
-                          fontSize: 14,
-                        ),
+                        hintStyle:
+                        TextStyle(color: Colors.grey[400], fontSize: 14),
                         border: InputBorder.none,
                         contentPadding: const EdgeInsets.all(16),
                       ),
@@ -363,15 +396,14 @@ class AddMenus extends StatelessWidget {
 
                   const SizedBox(height: 24),
 
-                  // Status Ketersediaan
+                  // Ketersediaan
                   Obx(() => Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: dark ? Colors.grey[800] : Colors.white,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color:
-                        dark ? Colors.grey[700]! : Colors.grey[200]!,
+                        color: dark ? Colors.grey[700]! : Colors.grey[200]!,
                       ),
                       boxShadow: [
                         BoxShadow(
@@ -424,9 +456,7 @@ class AddMenus extends StatelessWidget {
                         ),
                         Switch(
                           value: controller.isAvailable.value,
-                          onChanged: (value) {
-                            controller.isAvailable.value = value;
-                          },
+                          onChanged: (v) => controller.isAvailable.value = v,
                           activeColor: Colors.green,
                         ),
                       ],
@@ -435,31 +465,22 @@ class AddMenus extends StatelessWidget {
 
                   const SizedBox(height: 24),
 
-                  // Info Card
+                  // Info
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: Colors.blue.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: Colors.blue.withOpacity(0.2),
-                      ),
+                      border: Border.all(color: Colors.blue.withOpacity(0.2)),
                     ),
                     child: Row(
                       children: [
-                        Icon(
-                          Iconsax.info_circle,
-                          color: Colors.blue[700],
-                          size: 20,
-                        ),
+                        Icon(Iconsax.info_circle, color: Colors.blue[700], size: 20),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
                             'Pastikan semua informasi sudah benar sebelum menyimpan',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.blue[700],
-                            ),
+                            style: TextStyle(fontSize: 12, color: Colors.blue[700]),
                           ),
                         ),
                       ],
@@ -470,7 +491,7 @@ class AddMenus extends StatelessWidget {
             ),
           ),
 
-          // Bottom Button
+          // ── TOMBOL SIMPAN / UPDATE ────────────────────────────────────
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
@@ -511,15 +532,12 @@ class AddMenus extends StatelessWidget {
                   )
                       : Row(
                     mainAxisAlignment: MainAxisAlignment.center,
-                    children: const [
-                      Icon(
-                        Iconsax.tick_circle,
-                        size: 20,
-                      ),
-                      SizedBox(width: 8),
+                    children: [
+                      const Icon(Iconsax.tick_circle, size: 20),
+                      const SizedBox(width: 8),
                       Text(
-                        'Simpan Menu',
-                        style: TextStyle(
+                        controller.buttonText,
+                        style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
                         ),
@@ -534,6 +552,33 @@ class AddMenus extends StatelessWidget {
       ),
     );
   }
+
+  // ── HELPER: gambar dengan overlay ikon edit ──────────────────────────────
+
+  Widget _imageStack({required Widget child}) {
+    return Stack(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: child,
+        ),
+        Positioned(
+          top: 12,
+          right: 12,
+          child: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.black.withOpacity(0.6),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Iconsax.edit, color: Colors.white, size: 20),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ── HELPER: text field ──────────────────────────────────────────────────
 
   Widget _buildTextField({
     required TextEditingController controller,
@@ -567,16 +612,13 @@ class AddMenus extends StatelessWidget {
         decoration: InputDecoration(
           prefixIcon: Icon(icon, color: TColors.primary),
           hintText: hintText,
-          hintStyle: TextStyle(
-            color: Colors.grey[400],
-            fontSize: 14,
-          ),
+          hintStyle: TextStyle(color: Colors.grey[400], fontSize: 14),
           prefix: prefix != null
               ? Padding(
             padding: const EdgeInsets.only(right: 8),
             child: Text(
               prefix,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
                 color: TColors.primary,

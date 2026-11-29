@@ -6,6 +6,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'app.dart';
+import 'data/services/permission_services.dart';
 
 /// Handler untuk background message
 @pragma('vm:entry-point')
@@ -22,6 +23,7 @@ void main() async {
   );
   await FirebaseAppCheck.instance.activate();
   await _setupFirebaseMessaging();
+  await PermissionService.requestAllPermissions();
 
   runApp(const App());
 }

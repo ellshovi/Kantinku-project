@@ -1,133 +1,113 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-enum KategoriMenu { makanan, minuman, camilan }
-
 class MenuModel {
-  final String id;
+  final String menuId;
   final String stanId;
-  final String penjualId;
   final String namaMenu;
   final String deskripsi;
-  final KategoriMenu kategori;
-  final int harga;
-  final int stok;
-  final String? imageUrl;
+  final String fotoMenu;
+  final double harga;
+  final String kategori;
+  final String penjualId;
   final bool isAvailable;
-  final DateTime createdAt;
-  final DateTime updatedAt;
+  final int stok;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
 
   MenuModel({
-    required this.id,
+    required this.menuId,
     required this.stanId,
-    required this.penjualId,
     required this.namaMenu,
     required this.deskripsi,
-    required this.kategori,
+    required this.fotoMenu,
     required this.harga,
-    required this.stok,
-    this.imageUrl,
+    required this.kategori,
+    required this.penjualId,
     required this.isAvailable,
-    required this.createdAt,
-    required this.updatedAt,
+    required this.stok,
+    this.createdAt,
+    this.updatedAt,
   });
+
+  factory MenuModel.fromSnapshot(DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    return MenuModel(
+      menuId: doc.id,
+      stanId: data['stan_id'] ?? '',
+      namaMenu: data['nama_menu'] ?? '',
+      deskripsi: data['deskripsi'] ?? '',
+      fotoMenu: data['foto_menu'] ?? '',
+      harga: (data['harga'] as num?)?.toDouble() ?? 0.0,
+      kategori: data['kategori'] ?? 'makanan',
+      penjualId: data['penjual_id'] ?? '',
+      isAvailable: data['is_available'] ?? true,
+      stok: (data['stok'] as num?)?.toInt() ?? 0,
+      createdAt: (data['created_at'] as Timestamp?)?.toDate(),
+      updatedAt: (data['updated_at'] as Timestamp?)?.toDate(),
+    );
+  }
+
+  factory MenuModel.fromQuerySnapshot(QueryDocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    return MenuModel(
+      menuId: doc.id,
+      stanId: data['stan_id'] ?? '',
+      namaMenu: data['nama_menu'] ?? '',
+      deskripsi: data['deskripsi'] ?? '',
+      fotoMenu: data['foto_menu'] ?? '',
+      harga: (data['harga'] as num?)?.toDouble() ?? 0.0,
+      kategori: data['kategori'] ?? 'makanan',
+      penjualId: data['penjual_id'] ?? '',
+      isAvailable: data['is_available'] ?? true,
+      stok: (data['stok'] as num?)?.toInt() ?? 0,
+      createdAt: (data['created_at'] as Timestamp?)?.toDate(),
+      updatedAt: (data['updated_at'] as Timestamp?)?.toDate(),
+    );
+  }
 
   Map<String, dynamic> toMap() {
     return {
-      'id': id,
       'stan_id': stanId,
-      'penjual_id': penjualId, // Konsisten dengan query di repository
       'nama_menu': namaMenu,
-      'deskripsi_menu': deskripsi,
-      'kategori': kategori.name,
+      'deskripsi': deskripsi,
+      'foto_menu': fotoMenu,
       'harga': harga,
-      'stok': stok,
-      'image_url': imageUrl, // Konsisten dengan repository (image_url)
+      'kategori': kategori,
+      'penjual_id': penjualId,
       'is_available': isAvailable,
-      'created_at': Timestamp.fromDate(createdAt), // snake_case untuk konsistensi
-      'updated_at': Timestamp.fromDate(updatedAt),
+      'stok': stok,
+      'created_at': createdAt != null ? Timestamp.fromDate(createdAt!) : Timestamp.now(),
+      'updated_at': updatedAt != null ? Timestamp.fromDate(updatedAt!) : Timestamp.now(),
     };
   }
 
-  /// Create from Firestore Document
-  factory MenuModel.fromSnapshot(DocumentSnapshot snapshot) {
-    final data = snapshot.data() as Map<String, dynamic>;
-    return MenuModel.fromMap(data, snapshot.id);
-  }
-
-  /// Create from Map
-  factory MenuModel.fromMap(Map<String, dynamic> map, [String? docId]) {
-    KategoriMenu parseKategori(String? kategoriStr) {
-      switch (kategoriStr?.toLowerCase()) {
-        case 'makanan':
-          return KategoriMenu.makanan;
-        case 'minuman':
-          return KategoriMenu.minuman;
-        case 'camilan':
-          return KategoriMenu.camilan;
-        default:
-          return KategoriMenu.makanan;
-      }
-    }
-
-    return MenuModel(
-      id: docId ?? map['id'] ?? '',
-      stanId: map['stan_id'] ?? '',
-      penjualId: map['penjual_id'] ?? map['penjual_id'] ?? '', // Support both formats
-      namaMenu: map['nama_menu'] ?? '',
-      deskripsi: map['deskripsi_menu'] ?? '',
-      kategori: parseKategori(map['kategori']),
-      harga: map['harga'] ?? 0,
-      stok: map['stok'] ?? 0,
-      imageUrl: map['image_url'] ?? map['image_url'], // Support both formats
-      isAvailable: map['is_available'] ?? true,
-      createdAt: (map['created_at'] as Timestamp?)?.toDate() ??
-          (map['created_at'] as Timestamp?)?.toDate() ??
-          DateTime.now(),
-      updatedAt: (map['updated_at'] as Timestamp?)?.toDate() ??
-          (map['updated_at'] as Timestamp?)?.toDate() ??
-          DateTime.now(),
-    );
-  }
-
-  /// Copy with method
   MenuModel copyWith({
+    String? menuId,
+    String? stanId,
     String? namaMenu,
     String? deskripsi,
-    KategoriMenu? kategori,
-    int? harga,
-    int? stok,
-    String? imageUrl,
+    String? fotoMenu,
+    double? harga,
+    String? kategori,
+    String? penjualId,
     bool? isAvailable,
+    int? stok,
+    DateTime? createdAt,
     DateTime? updatedAt,
   }) {
     return MenuModel(
-      id: id,
-      stanId: stanId,
-      penjualId: penjualId,
+      menuId: menuId ?? this.menuId,
+      stanId: stanId ?? this.stanId,
       namaMenu: namaMenu ?? this.namaMenu,
       deskripsi: deskripsi ?? this.deskripsi,
-      kategori: kategori ?? this.kategori,
+      fotoMenu: fotoMenu ?? this.fotoMenu,
       harga: harga ?? this.harga,
-      stok: stok ?? this.stok,
-      imageUrl: imageUrl ?? this.imageUrl,
+      kategori: kategori ?? this.kategori,
+      penjualId: penjualId ?? this.penjualId,
       isAvailable: isAvailable ?? this.isAvailable,
-      createdAt: createdAt,
-      updatedAt: updatedAt ?? DateTime.now(),
+      stok: stok ?? this.stok,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
     );
   }
-
-  /// Empty instance
-  static MenuModel empty() => MenuModel(
-    id: '',
-    stanId: '',
-    penjualId: '',
-    namaMenu: '',
-    deskripsi: '',
-    kategori: KategoriMenu.makanan,
-    harga: 0,
-    stok: 0,
-    isAvailable: true,
-    createdAt: DateTime.now(),
-    updatedAt: DateTime.now(),
-  );
 }

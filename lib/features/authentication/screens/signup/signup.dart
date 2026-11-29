@@ -30,8 +30,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   TextEditingController userName = TextEditingController();
   TextEditingController userPassword = TextEditingController();
   TextEditingController userConfirmPassword = TextEditingController();
-  TextEditingController userPhoneNumber = TextEditingController();
-  TextEditingController userShopName = TextEditingController();
+  TextEditingController namaStan = TextEditingController();
 
   @override
   void initState() {
@@ -46,8 +45,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     userName.dispose();
     userPassword.dispose();
     userConfirmPassword.dispose();
-    userPhoneNumber.dispose();
-    userShopName.dispose();
+    namaStan.dispose();
     super.dispose();
   }
 
@@ -74,14 +72,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
               ),
               const SizedBox(height: TSizes.spaceBtwInputFields),
 
-              /// shop name - hanya untuk penjual
+              /// stan name - hanya untuk penjual
               Obx(() => Visibility(
                 visible: signUpController.userType.value == 'Penjual',
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     TextFormField(
-                      controller: userShopName,
+                      controller: namaStan,
                       decoration: const InputDecoration(
                         labelText: TTexts.shopName,
                         prefixIcon: Icon(Iconsax.shop),
@@ -174,14 +172,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
                     String username = userName.text.trim();
                     String email = userEmail.text.trim();
-                    String phoneNumber = userPhoneNumber.text.trim();
                     String password = userPassword.text.trim();
                     String confirmPassword = userConfirmPassword.text.trim();
                     String userDeviceToken = '';
 
-                    String? shopName;
+                    String shopName = '';
                     if (signUpController.userType.value == 'Penjual') {
-                      shopName = userShopName.text.trim();
+                      shopName = namaStan.text.trim();
                     }
 
                     print("Attempting signup with:");
@@ -189,19 +186,16 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     print("Email: $email");
                     print("UserType: ${signUpController.userType.value}");
 
-                    // ✅ Loading sudah ada di controller, tidak perlu di sini
                     UserCredential? userCredential = await signUpController.signUpWithEmailAndPassword(
                         username,
                         shopName,
                         email,
-                        phoneNumber,
                         password,
                         confirmPassword,
                         userDeviceToken
                     );
 
                     if (userCredential != null) {
-                      // ✅ Success message sudah ada di controller, tapi kita bisa override di sini
                       Loaders.success(
                         'Cek emailmu untuk verifikasi ya!',
                         duration: const Duration(seconds: 4),

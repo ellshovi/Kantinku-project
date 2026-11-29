@@ -84,7 +84,7 @@ class GoogleSignInController extends GetxController {
           return;
         }
 
-       if (currentDoc.exists) {
+        if (currentDoc.exists) {
           await authController.saveUserType(userType);
           Loaders.success(
             userType == 'Penjual'
@@ -99,15 +99,14 @@ class GoogleSignInController extends GetxController {
           return;
         }
 
-       String deviceToken = await _getDeviceTokenSafely();
+        String deviceToken = await _getDeviceTokenSafely();
 
-       UserModel userModel = UserModel(
+        UserModel userModel = UserModel(
           id: user.uid,
-          fullName: user.displayName ?? 'User',
+          userName: user.displayName ?? 'User',
           email: user.email ?? '',
-          profileImageUrl: user.photoURL ?? '',
+          profileBuyer: user.photoURL ?? '',
           deviceToken: deviceToken,
-          shopName: userType == 'Penjual' ? 'Nama Stan' : '',
           userType: userType == 'Penjual' ? UserType.penjual : UserType.pembeli,
           isSeller: userType == 'Penjual',
           isStanActive: true,
@@ -115,25 +114,25 @@ class GoogleSignInController extends GetxController {
           updatedAt: DateTime.now(),
         );
 
-       await FirebaseFirestore.instance
+        await FirebaseFirestore.instance
             .collection(collectionName)
             .doc(user.uid)
             .set(userModel.toMap())
             .timeout(const Duration(seconds: 7));
 
-       await authController.saveUserType(userType);
+        await authController.saveUserType(userType);
 
-       Loaders.success(
-         userType == 'Penjual'
-             ? 'Akun penjual berhasil dibuat!'
-             : 'Akun pembeli berhasil dibuat!',
-       );
+        Loaders.success(
+          userType == 'Penjual'
+              ? 'Akun penjual berhasil dibuat!'
+              : 'Akun pembeli berhasil dibuat!',
+        );
 
-       if (userType == 'Penjual') {
-         Get.offAll(() => const SellerNavigationScreen());
-       } else {
-         Get.offAll(() => const BuyerNavigationScreen());
-       }
+        if (userType == 'Penjual') {
+          Get.offAll(() => const SellerNavigationScreen());
+        } else {
+          Get.offAll(() => const BuyerNavigationScreen());
+        }
       } on TimeoutException {
         Loaders.error(
           'Koneksi ke server lambat. Coba lagi ya!',

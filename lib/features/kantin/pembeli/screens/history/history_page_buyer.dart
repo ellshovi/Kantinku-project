@@ -1,11 +1,21 @@
-import 'package:canteen/features/kantin/pembeli/screens/history/deposit.dart';
 import 'package:canteen/features/kantin/pembeli/screens/history/pemesanan.dart';
-import 'package:canteen/features/kantin/pembeli/screens/history/refund.dart';
 import 'package:canteen/utils/constants/colors.dart';
 import 'package:canteen/utils/helpers/helper_functions.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:iconsax/iconsax.dart';
+
+enum OrderFilterBuyer { semua, belumDibayar, siapDiambil, selesai }
+
+extension OrderFilterBuyerExt on OrderFilterBuyer {
+  String get label {
+    switch (this) {
+      case OrderFilterBuyer.semua:        return 'Semua';
+      case OrderFilterBuyer.belumDibayar: return 'Belum Dibayar';
+      case OrderFilterBuyer.siapDiambil:  return 'Siap Diambil';
+      case OrderFilterBuyer.selesai:      return 'Selesai';
+    }
+  }
+}
 
 class HistoryPageBuyer extends StatefulWidget {
   const HistoryPageBuyer({super.key});
@@ -15,7 +25,7 @@ class HistoryPageBuyer extends StatefulWidget {
 }
 
 class _HistoryPageBuyerState extends State<HistoryPageBuyer> {
-  int _selectedPage = 0;
+  OrderFilterBuyer _activeFilter = OrderFilterBuyer.semua;
 
   @override
   Widget build(BuildContext context) {
@@ -23,10 +33,10 @@ class _HistoryPageBuyerState extends State<HistoryPageBuyer> {
 
     return Scaffold(
       backgroundColor:
-          dark ? const Color.fromRGBO(18, 18, 18, 1) : Colors.grey[50],
+      dark ? const Color.fromRGBO(18, 18, 18, 1) : Colors.grey[50],
       body: Column(
         children: [
-          // Modern Header dengan Gradient
+          // Header
           Container(
             decoration: BoxDecoration(
               gradient: LinearGradient(
@@ -76,9 +86,9 @@ class _HistoryPageBuyerState extends State<HistoryPageBuyer> {
                                     .textTheme
                                     .headlineSmall!
                                     .copyWith(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                               Text(
                                 'Lacak semua aktivitas kamu',
@@ -93,40 +103,61 @@ class _HistoryPageBuyerState extends State<HistoryPageBuyer> {
                       ],
                     ),
                   ),
-                  // Custom Tab Bar
+
+                  // Filter chips
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                    child: Obx(
-                      () => Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
                         child: Row(
-                          children: [
-                            _buildTabButton(
-                              context: context,
-                              label: 'Pemesanan',
-                              icon: Iconsax.shopping_bag,
-                              isSelected: _selectedPage == 0,
-                              onTap: () => setState(() => _selectedPage = 0),
-                            ),
-                            _buildTabButton(
-                              context: context,
-                              label: 'Deposit',
-                              icon: Iconsax.wallet_add,
-                              isSelected: _selectedPage == 1,
-                              onTap: () => setState(() => _selectedPage = 1),
-                            ),
-                            _buildTabButton(
-                              context: context,
-                              label: 'Refund',
-                              icon: Iconsax.money_recive,
-                              isSelected: _selectedPage == 2,
-                              onTap: () => setState(() => _selectedPage = 2),
-                            ),
-                          ],
+                          children: OrderFilterBuyer.values.map((filter) {
+                            final isSelected = _activeFilter == filter;
+                            return GestureDetector(
+                              onTap: () =>
+                                  setState(() => _activeFilter = filter),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                margin: const EdgeInsets.symmetric(
+                                    horizontal: 2),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 16, vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? Colors.white
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(12),
+                                  boxShadow: isSelected
+                                      ? [
+                                    BoxShadow(
+                                      color: Colors.black
+                                          .withOpacity(0.1),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ]
+                                      : [],
+                                ),
+                                child: Text(
+                                  filter.label,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: isSelected
+                                        ? TColors.primary
+                                        : Colors.white,
+                                  ),
+                                ),
+                              ),
+                            );
+                          }).toList(),
                         ),
                       ),
                     ),
@@ -136,89 +167,11 @@ class _HistoryPageBuyerState extends State<HistoryPageBuyer> {
             ),
           ),
 
-          // Content dengan animasi transisi
+          // Content
           Expanded(
-            child: Obx(
-              () => AnimatedSwitcher(
-                duration: const Duration(milliseconds: 300),
-                switchInCurve: Curves.easeInOut,
-                switchOutCurve: Curves.easeInOut,
-                transitionBuilder: (Widget child, Animation<double> animation) {
-                  return FadeTransition(
-                    opacity: animation,
-                    child: SlideTransition(
-                      position: Tween<Offset>(
-                        begin: const Offset(0.1, 0),
-                        end: Offset.zero,
-                      ).animate(animation),
-                      child: child,
-                    ),
-                  );
-                },
-                child: IndexedStack(
-                  key: ValueKey<int>(_selectedPage),
-                  index: _selectedPage,
-                  children: const [
-                    PemesananScreenPembeli(),
-                    DepositScreenPembeli(),
-                    RefundScreenPembeli(),
-                  ],
-                ),
-              ),
-            ),
+            child: PemesananScreenPembeli(activeFilter: _activeFilter),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildTabButton({
-    required BuildContext context,
-    required String label,
-    required IconData icon,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            color: isSelected ? Colors.white : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: isSelected
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.1),
-                      blurRadius: 8,
-                      offset: const Offset(0, 4),
-                    ),
-                  ]
-                : [],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 20,
-                color: isSelected ? TColors.primary : Colors.white,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                  color: isSelected ? TColors.primary : Colors.white,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

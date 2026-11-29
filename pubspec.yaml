@@ -28,6 +28,8 @@ dependencies:
   html_unescape: ^2.0.0
   network_manager: ^0.1.31
 
+  permission_handler: ^11.3.1
+
   flutter_spinkit: ^5.1.0
 
   cached_network_image: ^3.3.0

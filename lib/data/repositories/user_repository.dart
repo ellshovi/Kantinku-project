@@ -37,8 +37,8 @@ class UserRepository extends GetxController {
   Future<void> updateStanStatus(String userId, bool isActive) async {
     try {
       await _db.collection('penjual').doc(userId).update({
-        'isStanActive': isActive,
-        'updatedAt': Timestamp.now(),
+        'is_stan_active': isActive,
+        'updated_at': Timestamp.now(),
       });
     } catch (e) {
       throw 'Gagal update status stan: $e';

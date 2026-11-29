@@ -18,28 +18,28 @@ class _RefundScreenState extends State<RefundScreen>
   // Sample data untuk riwayat refund
   final List<Map<String, dynamic>> refundHistory = [
     {
-      'id': 'TRX001234',
-      'date': '12 Nov 2024',
-      'amount': 15000,
+      'id': 'ORD-20260626-7686',
+      'date': '26 June 2026',
+      'amount': 5000,
       'status': 'success',
       'reason': 'Pesanan dibatalkan oleh penjual',
-      'orderItems': 'Nasi Goreng, Es Teh',
+      'orderItems': 'Cihu Goreng',
     },
     {
-      'id': 'TRX001235',
-      'date': '10 Nov 2024',
-      'amount': 25000,
+      'id': 'ORD-20260625-9620',
+      'date': '10 June 2026',
+      'amount': 2000,
       'status': 'pending',
-      'reason': 'Makanan tidak sesuai pesanan',
-      'orderItems': 'Ayam Geprek, Jus Jeruk',
+      'reason': 'Lainnya',
+      'orderItems': 'Air Mineral',
     },
     {
-      'id': 'TRX001236',
-      'date': '8 Nov 2024',
-      'amount': 12000,
+      'id': 'ORD-20260626-5288',
+      'date': '25 June 2024',
+      'amount': 15000,
       'status': 'rejected',
       'reason': 'Pesanan terlambat',
-      'orderItems': 'Mie Ayam',
+      'orderItems': 'Cappucino Ice',
     },
   ];
 

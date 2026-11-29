@@ -28,9 +28,8 @@ class SignUpController extends GetxController {
 
   Future<UserCredential?> signUpWithEmailAndPassword(
       String userName,
-      String? userShopName,
+      String? namaStan,
       String userEmail,
-      String userPhoneNumber,
       String userPassword,
       String userConfirmPassword,
       String userDeviceToken,
@@ -75,14 +74,14 @@ class SignUpController extends GetxController {
 
       UserModel userModel = UserModel(
         id: userCredential.user!.uid,
-        fullName: userName,
+        userName: userName,
         email: userEmail,
-        profileImageUrl: '',
+        profileBuyer: '',
         deviceToken: userDeviceToken,
-        shopName: isSeller.value ? (userShopName ?? '') : '', // only set for seller
         userType: userType == 'Penjual' ? UserType.penjual : UserType.pembeli,
-        isSeller: isSeller.value, // ✅ Set sesuai userType
+        isSeller: isSeller.value,
         isStanActive: true,
+        saldo: 0,
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
       );
@@ -128,7 +127,7 @@ class SignUpController extends GetxController {
       Loaders.hide();
       print("❌ Error during signup: $e");
 
-      Loaders.error('Ups, ada yang salah 😅\nCoba lagi ya');
+      Loaders.error('Ups, ada yang salah.\nCoba lagi ya');
     }
     return null;
   }

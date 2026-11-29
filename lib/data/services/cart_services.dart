@@ -1,6 +1,6 @@
 import 'package:get/get.dart';
 
-import '../data/models/menu_model.dart';
+import '../models/menu_model.dart';
 
 class CartItem {
   final MenuModel menu;
@@ -13,7 +13,7 @@ class CartItem {
     this.catatan,
   });
 
-  int get subtotal => menu.harga * quantity;
+  double get subtotal => menu.harga * quantity;
 }
 
 class CartService extends GetxController {
@@ -29,12 +29,13 @@ class CartService extends GetxController {
   int get totalItems => _cartItems.fold(0, (sum, item) => sum + item.quantity);
 
   /// Total price
-  int get totalPrice => _cartItems.fold(0, (sum, item) => sum + item.subtotal);
+  double get totalPrice => _cartItems.fold(0, (sum, item) => sum + item.subtotal);
 
   /// Add to cart
   void addToCart(MenuModel menu, {int quantity = 1, String? catatan}) {
     // Cek apakah dari stan yang sama
-    if (_selectedStanId.value != null && _selectedStanId.value != menu.stanId) {
+    if (_selectedStanId.value != null &&
+        _selectedStanId.value != menu.stanId) {
       Get.defaultDialog(
         title: 'Peringatan',
         middleText: 'Anda hanya bisa memesan dari satu stan. Hapus keranjang sebelumnya?',
@@ -53,7 +54,7 @@ class CartService extends GetxController {
 
   void _addItemToCart(MenuModel menu, int quantity, String? catatan) {
     /// Cek apakah sudah ada di cart
-    final existingIndex = _cartItems.indexWhere((item) => item.menu.id == menu.id);
+    final existingIndex = _cartItems.indexWhere((item) => item.menu.menuId == menu.menuId);
 
     if (existingIndex != -1) {
       /// Update quantity
@@ -68,19 +69,25 @@ class CartService extends GetxController {
 
   /// Update quantity
   void updateQuantity(String menuId, int newQuantity) {
-    final index = _cartItems.indexWhere((item) => item.menu.id == menuId);
+    final index = _cartItems.indexWhere(
+          (item) => item.menu.menuId == menuId,
+    );
+
     if (index != -1) {
       if (newQuantity <= 0) {
         removeFromCart(menuId);
       } else {
         _cartItems[index].quantity = newQuantity;
+
+        // WAJIB untuk refresh RxList
+        _cartItems.refresh();
       }
     }
   }
 
   /// Remove from cart
   void removeFromCart(String menuId) {
-    _cartItems.removeWhere((item) => item.menu.id == menuId);
+    _cartItems.removeWhere((item) => item.menu.menuId == menuId);
     if (_cartItems.isEmpty) {
       _selectedStanId.value = null;
     }
@@ -94,7 +101,7 @@ class CartService extends GetxController {
 
   /// Update catatan
   void updateCatatan(String menuId, String catatan) {
-    final index = _cartItems.indexWhere((item) => item.menu.id == menuId);
+    final index = _cartItems.indexWhere((item) => item.menu.menuId == menuId);
     if (index != -1) {
       _cartItems[index].catatan = catatan;
     }

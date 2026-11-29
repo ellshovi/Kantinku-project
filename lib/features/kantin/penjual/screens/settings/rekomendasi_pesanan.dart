@@ -15,6 +15,8 @@ class _RekomendasiPesananState extends State<RekomendasiPesanan> {
   final TextEditingController _searchController = TextEditingController();
   String _selectedFilter = 'Semua';
 
+  bool isSaving = false;
+
   final List<String> _filters = ['Semua', 'Terlaris', 'Rating Tinggi', 'Terbaru'];
 
   // Sample data - replace with actual data from Firebase
@@ -108,15 +110,59 @@ class _RekomendasiPesananState extends State<RekomendasiPesanan> {
 
     return Scaffold(
       backgroundColor: dark ? TColors.black : Colors.grey[50],
-      appBar: AppBar(
-        title: const Text('Rekomendasi Pesanan'),
-        leading: IconButton(
-          icon: const Icon(Iconsax.arrow_left),
-          onPressed: () => Get.back(),
-        ),
-      ),
       body: Column(
         children: [
+          Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [TColors.primary, TColors.primary.withOpacity(0.8)],
+              ),
+            ),
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 30, 16, 35),
+                child: Row(
+                  children: [
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: IconButton(
+                        onPressed: isSaving ? null : () => Get.back(),
+                        icon: const Icon(
+                          Icons.arrow_back_ios_new,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                        padding: const EdgeInsets.all(8),
+                        constraints: const BoxConstraints(),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Rekomendasi Pesanan',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
           // Search Bar
           Padding(
             padding: const EdgeInsets.all(20),

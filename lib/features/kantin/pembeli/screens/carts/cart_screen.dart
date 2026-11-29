@@ -1,8 +1,8 @@
-import 'package:canteen/services/cart_services.dart';
 import 'package:canteen/utils/constants/colors.dart';
 import 'package:canteen/utils/helpers/helper_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../../../data/services/cart_services.dart';
 import '../../widgets/card_tile.dart';
 import '../../widgets/checkout_box.dart';
 
@@ -15,20 +15,29 @@ class CartScreen extends StatelessWidget {
     final dark = HelperFunctions.isDarkMode(context);
 
     return Scaffold(
-      backgroundColor: dark ? TColors.black : TColors.softGrey,
+      backgroundColor: dark ? TColors.black : Colors.grey[50],
       appBar: AppBar(
         toolbarHeight: 60,
-        backgroundColor:
-        dark ? const Color.fromRGBO(18, 18, 18, 1) : TColors.softGrey,
-        title: Text(
+        backgroundColor: dark ? const Color.fromRGBO(18, 18, 18, 1) : TColors.softGrey,
+        elevation: 0,
+        leading: IconButton(
+          onPressed: () => Get.back(),
+          icon: const Icon(
+            Icons.arrow_back_ios_new,
+            size: 20,
+            color: Colors.white,
+          ),
+        ),
+        title: const Text(
           "Keranjang Pemesanan",
-          style: Theme.of(context)
-              .textTheme
-              .headlineSmall!
-              .apply(color: TColors.white),
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ),
-      bottomSheet: Obx(() => CheckOutBox(items: cartService.cartItems)),
+        bottomSheet: const CheckOutBox(),
       body: Obx(() {
         if (cartService.cartItems.isEmpty) {
           return Center(
@@ -56,14 +65,14 @@ class CartScreen extends StatelessWidget {
             return CartTile(
               item: item,
               onAdd: () => cartService.updateQuantity(
-                item.menu.id,
+                item.menu.menuId,
                 item.quantity + 1,
               ),
               onRemove: () => cartService.updateQuantity(
-                item.menu.id,
+                item.menu.menuId,
                 item.quantity - 1,
               ),
-              onDelete: () => cartService.removeFromCart(item.menu.id),
+              onDelete: () => cartService.removeFromCart(item.menu.menuId),
             );
           },
         );

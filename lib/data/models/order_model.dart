@@ -16,9 +16,9 @@ enum PaymentStatus { belumDibayar, sudahDibayar }
 class OrderItemModel {
   final String menuId;
   final String namaMenu;
-  final int harga;
+  final double harga;
   final int jumlah;
-  final String? imageUrl;
+  final String? fotoMenu;
   final String? catatan;
 
   OrderItemModel({
@@ -26,11 +26,11 @@ class OrderItemModel {
     required this.namaMenu,
     required this.harga,
     required this.jumlah,
-    this.imageUrl,
+    this.fotoMenu,
     this.catatan,
   });
 
-  int get subtotal => harga * jumlah;
+  double get subtotal => harga * jumlah;
 
   Map<String, dynamic> toJson() {
     return {
@@ -38,7 +38,7 @@ class OrderItemModel {
       'nama_menu': namaMenu,
       'harga': harga,
       'jumlah': jumlah,
-      'image_url': imageUrl,
+      'foto_menu': fotoMenu,
       'catatan': catatan,
     };
   }
@@ -49,7 +49,7 @@ class OrderItemModel {
       namaMenu: json['nama_menu'] ?? '',
       harga: json['harga'] ?? 0,
       jumlah: json['jumlah'] ?? 0,
-      imageUrl: json['image_url'],
+      fotoMenu: json['foto_menu'],
       catatan: json['catatan'],
     );
   }
@@ -61,10 +61,10 @@ class OrderModel {
   final String pembeliId;
   final String pembeliName;
   final String stanId;
-  final String stanName;
+  final String namaStan;
   final String penjualId;
   final List<OrderItemModel> items;
-  final int totalHarga;
+  final double totalHarga;
   final OrderStatus status;
   final PaymentMethod paymentMethod;
   final PaymentStatus paymentStatus;
@@ -82,7 +82,7 @@ class OrderModel {
     required this.pembeliId,
     required this.pembeliName,
     required this.stanId,
-    required this.stanName,
+    required this.namaStan,
     required this.penjualId,
     required this.items,
     required this.totalHarga,
@@ -106,7 +106,7 @@ class OrderModel {
       'pembeli_id': pembeliId,
       'pembeli_name': pembeliName,
       'stan_id': stanId,
-      'stan_name': stanName,
+      'nama_stan': namaStan,
       'penjual_id': penjualId,
       'items': items.map((item) => item.toJson()).toList(),
       'total_harga': totalHarga,
@@ -151,12 +151,12 @@ class OrderModel {
       pembeliId: data['pembeli_id'] ?? '',
       pembeliName: data['pembeli_name'] ?? '',
       stanId: data['stan_id'] ?? '',
-      stanName: data['stan_name'] ?? '',
+      namaStan: data['nama_stan'] ?? '',
       penjualId: data['penjual_id'] ?? '',
       items: (data['items'] as List<dynamic>?)
           ?.map((item) => OrderItemModel.fromJson(item as Map<String, dynamic>))
           .toList() ?? [],
-      totalHarga: data['total_harga'] ?? 0,
+      totalHarga: (data["total_harga"] as num?)?.toDouble() ?? 0.0,
       status: parseStatus(data['status']),
       paymentMethod: parsePaymentMethod(data['payment_method']),
       paymentStatus: parsePaymentStatus(data['payment_status']),
@@ -194,7 +194,7 @@ class OrderModel {
       pembeliId: pembeliId,
       pembeliName: pembeliName,
       stanId: stanId,
-      stanName: stanName,
+      namaStan: namaStan,
       penjualId: penjualId,
       items: items,
       totalHarga: totalHarga,

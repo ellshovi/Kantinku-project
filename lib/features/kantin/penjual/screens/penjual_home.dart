@@ -1,9 +1,11 @@
+import 'package:canteen/data/repositories/user_repository.dart';
 import 'package:canteen/features/kantin/penjual/screens/history/history_page_seller.dart';
 import 'package:canteen/features/kantin/penjual/screens/home/homepage_seller.dart';
 import 'package:canteen/features/kantin/penjual/screens/notifications/notifications_page_seller.dart';
 import 'package:canteen/features/kantin/penjual/screens/settings/settings_page_seller.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:iconsax/iconsax.dart';
 import '../../../../utils/constants/colors.dart';
 import '../../../../utils/helpers/helper_functions.dart';
@@ -16,6 +18,7 @@ class SellerNavigationScreen extends StatefulWidget {
 }
 
 class _SellerNavigationScreenState extends State<SellerNavigationScreen> {
+  final UserRepository userRepository = Get.put(UserRepository());
   int currentTab = 0;
   final screens = [
     HomepageSeller(),

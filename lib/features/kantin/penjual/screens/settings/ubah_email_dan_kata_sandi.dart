@@ -12,7 +12,8 @@ class UbahEmailDanKataSandi extends StatefulWidget {
   State<UbahEmailDanKataSandi> createState() => _UbahEmailDanKataSandiState();
 }
 
-class _UbahEmailDanKataSandiState extends State<UbahEmailDanKataSandi> with SingleTickerProviderStateMixin {
+class _UbahEmailDanKataSandiState extends State<UbahEmailDanKataSandi>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
   // Email controllers
@@ -34,6 +35,7 @@ class _UbahEmailDanKataSandiState extends State<UbahEmailDanKataSandi> with Sing
   bool _obscureConfirmPassword = true;
   bool _obscureCurrentPasswordForEmail = true;
   bool _isGoogleUser = false;
+  bool isSaving = false;
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
@@ -48,7 +50,8 @@ class _UbahEmailDanKataSandiState extends State<UbahEmailDanKataSandi> with Sing
   void _checkAuthProvider() {
     User? user = _auth.currentUser;
     if (user != null) {
-      _isGoogleUser = user.providerData.any((info) => info.providerId == 'google.com');
+      _isGoogleUser =
+          user.providerData.any((info) => info.providerId == 'google.com');
     }
   }
 
@@ -188,56 +191,168 @@ class _UbahEmailDanKataSandiState extends State<UbahEmailDanKataSandi> with Sing
     if (_isGoogleUser) {
       return Scaffold(
         backgroundColor: dark ? TColors.black : Colors.grey[50],
-        appBar: AppBar(
-          title: const Text('Ubah Email & Kata Sandi'),
-        ),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(40),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.cloud, size: 80, color: Colors.grey[400]),
-                const SizedBox(height: 24),
-                Text(
-                  'Login dengan Google',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
+        body: Column(
+          children: [
+            Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [TColors.primary, TColors.primary.withOpacity(0.8)],
+                ),
+              ),
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 30, 16, 35),
+                  child: Row(
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: IconButton(
+                          onPressed: isSaving ? null : () => Get.back(),
+                          icon: const Icon(
+                            Icons.arrow_back_ios_new,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                          padding: const EdgeInsets.all(8),
+                          constraints: const BoxConstraints(),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Ubah E-mail dan Kata Sandi',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Perbarui informasi e-mailmu',
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  'Anda login menggunakan akun Google. Email dan kata sandi dikelola oleh Google.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey[600]),
-                ),
-              ],
+              ),
             ),
-          ),
+            Expanded(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(40),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.cloud, size: 80, color: Colors.grey[400]),
+                      const SizedBox(height: 24),
+                      Text(
+                        'Login dengan Google',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Anda login menggunakan akun Google. Email dan kata sandi dikelola oleh Google.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.grey[600]),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       );
     }
 
     return Scaffold(
       backgroundColor: dark ? TColors.black : Colors.grey[50],
-      appBar: AppBar(
-        title: const Text('Ubah Email & Kata Sandi'),
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: TColors.primary,
-          labelColor: TColors.primary,
-          unselectedLabelColor: Colors.grey,
-          tabs: const [
-            Tab(text: 'Email'),
-            Tab(text: 'Kata Sandi'),
-          ],
-        ),
-      ),
-      body: TabBarView(
-        controller: _tabController,
+      body: Column(
         children: [
-          _buildEmailTab(dark),
-          _buildPasswordTab(dark),
+          Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [TColors.primary, TColors.primary.withOpacity(0.8)],
+              ),
+            ),
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                child: Row(
+                  children: [
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: IconButton(
+                        onPressed: isSaving ? null : () => Get.back(),
+                        icon: const Icon(
+                          Icons.arrow_back_ios_new,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                        padding: const EdgeInsets.all(8),
+                        constraints: const BoxConstraints(),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Edit Profil',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Perbarui informasi profil Anda',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          TabBarView(
+            controller: _tabController,
+            children: [
+              _buildEmailTab(dark),
+              _buildPasswordTab(dark),
+            ],
+          ),
         ],
       ),
     );
@@ -306,8 +421,12 @@ class _UbahEmailDanKataSandiState extends State<UbahEmailDanKataSandi> with Sing
                 hintText: 'Masukkan kata sandi saat ini',
                 prefixIcon: const Icon(Iconsax.lock),
                 suffixIcon: IconButton(
-                  icon: Icon(_obscureCurrentPasswordForEmail ? Iconsax.eye_slash : Iconsax.eye),
-                  onPressed: () => setState(() => _obscureCurrentPasswordForEmail = !_obscureCurrentPasswordForEmail),
+                  icon: Icon(_obscureCurrentPasswordForEmail
+                      ? Iconsax.eye_slash
+                      : Iconsax.eye),
+                  onPressed: () => setState(() =>
+                      _obscureCurrentPasswordForEmail =
+                          !_obscureCurrentPasswordForEmail),
                 ),
                 filled: true,
                 fillColor: dark ? Colors.grey[800] : Colors.white,
@@ -324,15 +443,21 @@ class _UbahEmailDanKataSandiState extends State<UbahEmailDanKataSandi> with Sing
                 onPressed: _isLoadingEmail ? null : _changeEmail,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: TColors.primary,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                 ),
                 child: _isLoadingEmail
                     ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-                )
-                    : const Text('Ubah Email', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                            color: Colors.white, strokeWidth: 2),
+                      )
+                    : const Text('Ubah Email',
+                        style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white)),
               ),
             ),
           ],
@@ -372,12 +497,16 @@ class _UbahEmailDanKataSandiState extends State<UbahEmailDanKataSandi> with Sing
                 hintText: 'Masukkan kata sandi saat ini',
                 prefixIcon: const Icon(Iconsax.lock),
                 suffixIcon: IconButton(
-                  icon: Icon(_obscureCurrentPassword ? Iconsax.eye_slash : Iconsax.eye),
-                  onPressed: () => setState(() => _obscureCurrentPassword = !_obscureCurrentPassword),
+                  icon: Icon(_obscureCurrentPassword
+                      ? Iconsax.eye_slash
+                      : Iconsax.eye),
+                  onPressed: () => setState(
+                      () => _obscureCurrentPassword = !_obscureCurrentPassword),
                 ),
                 filled: true,
                 fillColor: dark ? Colors.grey[800] : Colors.white,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
               ),
             ),
             const SizedBox(height: 16),
@@ -406,12 +535,15 @@ class _UbahEmailDanKataSandiState extends State<UbahEmailDanKataSandi> with Sing
                 hintText: 'Masukkan kata sandi baru',
                 prefixIcon: const Icon(Iconsax.lock_1),
                 suffixIcon: IconButton(
-                  icon: Icon(_obscureNewPassword ? Iconsax.eye_slash : Iconsax.eye),
-                  onPressed: () => setState(() => _obscureNewPassword = !_obscureNewPassword),
+                  icon: Icon(
+                      _obscureNewPassword ? Iconsax.eye_slash : Iconsax.eye),
+                  onPressed: () => setState(
+                      () => _obscureNewPassword = !_obscureNewPassword),
                 ),
                 filled: true,
                 fillColor: dark ? Colors.grey[800] : Colors.white,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
               ),
             ),
             const SizedBox(height: 16),
@@ -440,12 +572,16 @@ class _UbahEmailDanKataSandiState extends State<UbahEmailDanKataSandi> with Sing
                 hintText: 'Konfirmasi kata sandi baru',
                 prefixIcon: const Icon(Iconsax.lock_1),
                 suffixIcon: IconButton(
-                  icon: Icon(_obscureConfirmPassword ? Iconsax.eye_slash : Iconsax.eye),
-                  onPressed: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
+                  icon: Icon(_obscureConfirmPassword
+                      ? Iconsax.eye_slash
+                      : Iconsax.eye),
+                  onPressed: () => setState(
+                      () => _obscureConfirmPassword = !_obscureConfirmPassword),
                 ),
                 filled: true,
                 fillColor: dark ? Colors.grey[800] : Colors.white,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
               ),
             ),
             const SizedBox(height: 24),
@@ -456,15 +592,21 @@ class _UbahEmailDanKataSandiState extends State<UbahEmailDanKataSandi> with Sing
                 onPressed: _isLoadingPassword ? null : _changePassword,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: TColors.primary,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                 ),
                 child: _isLoadingPassword
                     ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-                )
-                    : const Text('Ubah Kata Sandi', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                            color: Colors.white, strokeWidth: 2),
+                      )
+                    : const Text('Ubah Kata Sandi',
+                        style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white)),
               ),
             ),
           ],

@@ -1,8 +1,9 @@
 import 'package:canteen/data/repositories/order_repository.dart';
-import 'package:canteen/services/cart_services.dart';
+import 'package:canteen/features/kantin/penjual/controllers/seller_stats_controller.dart';
 import 'package:get/get.dart';
 
 import '../data/repositories/menu_repository.dart';
+import '../data/services/cart_services.dart';
 import '../features/authentication/controllers/device_token/get_device_token_controller.dart';
 import '../features/authentication/controllers/signin/auth_controller.dart';
 import '../features/authentication/controllers/signin/google_sign_in_controller.dart';
@@ -26,5 +27,6 @@ class InitialBinding extends Bindings {
     Get.put(StanController(), permanent: true);
     Get.put(MenuRepository(), permanent: true);
     Get.put(OrderRepository(), permanent: true);
+    Get.put(SellerStatsController(), permanent: true);
   }
 }

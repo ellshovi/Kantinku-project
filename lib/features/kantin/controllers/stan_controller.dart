@@ -20,9 +20,16 @@ class StanController extends GetxController {
   Future<void> fetchAllStan() async {
     try {
       isLoading.value = true;
+
       final stans = await stanRepository.getAllStan();
+
+      print('Jumlah stan: ${stans.length}');
+      print('Data stan: $stans');
+
       allStan.assignAll(stans);
     } catch (e) {
+      print('ERROR FETCH STAN: $e');
+
       Get.snackbar(
         'Error',
         'Gagal memuat data stan: $e',

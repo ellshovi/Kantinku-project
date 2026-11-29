@@ -1,15 +1,16 @@
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../../common/widgets/loaders/loaders.dart';
 import '../../../../../common/widgets/loaders/loading_animations.dart';
+import '../../../../../data/services/cloudinary_service.dart';
 import '../../../../../utils/constants/colors.dart';
 import '../../../../../utils/helpers/helper_functions.dart';
+import '../../../controllers/profile_controller.dart';
 
 class EditProfil extends StatefulWidget {
   const EditProfil({super.key});
@@ -23,11 +24,12 @@ class _EditProfilState extends State<EditProfil> {
   final _namaStanController = TextEditingController();
   final _namaPenjualController = TextEditingController();
   final _emailController = TextEditingController();
+  final ProfileController profileController = Get.find<ProfileController>();
 
   File? _profileImage;
   String? _currentImageUrl;
-  bool isLoadingPage = true;   // untuk loading awal halaman
-  bool isSaving = false;       // untuk loading tombol simpan
+  bool isLoadingPage = true;
+  bool isSaving = false;
   bool isGoogleUser = false;
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -39,6 +41,34 @@ class _EditProfilState extends State<EditProfil> {
     _loadUserData();
   }
 
+  Widget _buildImageSourceOption(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(15),
+      child: Container(
+        width: 120,
+        padding: const EdgeInsets.symmetric(vertical: 20),
+        decoration: BoxDecoration(
+          color: TColors.primary.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: TColors.primary.withOpacity(0.3)),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, size: 40, color: TColors.primary),
+            const SizedBox(height: 8),
+            Text(label, style: Theme.of(context).textTheme.bodyMedium),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _loadUserData() async {
     setState(() => isLoadingPage = true);
 
@@ -46,19 +76,20 @@ class _EditProfilState extends State<EditProfil> {
       User? user = _auth.currentUser;
       if (user == null) return;
 
-      isGoogleUser = user.providerData
-          .any((info) => info.providerId == 'google.com');
+      isGoogleUser =
+          user.providerData.any((info) => info.providerId == 'google.com');
 
       DocumentSnapshot doc =
-      await _firestore.collection('penjual').doc(user.uid).get();
+          await _firestore.collection('penjual').doc(user.uid).get();
 
       if (doc.exists) {
         Map<String, dynamic> userData = doc.data() as Map<String, dynamic>;
         setState(() {
-          _namaStanController.text = userData['shopName'] ?? '';
+          _namaStanController.text =
+              userData['nama_stan'] ?? userData['shopName'] ?? '';
           _namaPenjualController.text = userData['username'] ?? '';
           _emailController.text = userData['email'] ?? user.email ?? '';
-          _currentImageUrl = userData['userImg'] ?? '';
+          _currentImageUrl = userData['profile_seller'] ?? '';
         });
       }
     } catch (e) {
@@ -68,20 +99,56 @@ class _EditProfilState extends State<EditProfil> {
     }
   }
 
-  Future<void> _pickProfileImage() async {
-    try {
-      final picker = ImagePicker();
-      final pickedFile = await picker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 80,
-        maxWidth: 800,
-      );
-      if (pickedFile != null) {
-        setState(() => _profileImage = File(pickedFile.path));
-      }
-    } catch (e) {
-      Loaders.error('Gagal memilih gambar: $e');
-    }
+  Future<void> _showImageSourcePicker() async {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        decoration: BoxDecoration(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 20),
+              decoration: BoxDecoration(
+                color: Colors.grey[300],
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Text('Pilih Foto Profil',
+                style: Theme.of(context)
+                    .textTheme
+                    .titleLarge
+                    ?.copyWith(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                _buildImageSourceOption(context,
+                    icon: Iconsax.camera, label: 'Kamera', onTap: () async {
+                  Navigator.pop(context);
+                  await profileController
+                      .pickAndUploadImage(ImageSource.camera);
+                }),
+                _buildImageSourceOption(context,
+                    icon: Iconsax.gallery, label: 'Galeri', onTap: () async {
+                  Navigator.pop(context);
+                  await profileController
+                      .pickAndUploadImage(ImageSource.gallery);
+                }),
+              ],
+            ),
+            const SizedBox(height: 20),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<String?> _uploadImage() async {
@@ -91,15 +158,14 @@ class _EditProfilState extends State<EditProfil> {
       User? user = _auth.currentUser;
       if (user == null) return null;
 
-      final ref = FirebaseStorage.instance
-          .ref()
-          .child('profile_images')
-          .child('${user.uid}.jpg');
-
-      await ref.putFile(_profileImage!);
-      return await ref.getDownloadURL();
+      final url = await CloudinaryService.uploadProfileImage(
+        _profileImage!,
+        userId: user.uid,
+        username: _namaPenjualController.text.trim(),
+        userType: 'penjual',
+      );
+      return url ?? _currentImageUrl;
     } catch (e) {
-      debugPrint('Error uploading image: $e');
       return null;
     }
   }
@@ -113,19 +179,17 @@ class _EditProfilState extends State<EditProfil> {
       User? user = _auth.currentUser;
       if (user == null) throw Exception('User tidak ditemukan');
 
-      String? imageUrl = await _uploadImage();
+      String? profileSeller = await _uploadImage();
 
       await _firestore.collection('penjual').doc(user.uid).update({
-        'shopName': _namaStanController.text.trim(),
+        'nama_stan': _namaStanController.text.trim(),
         'username': _namaPenjualController.text.trim(),
-        if (imageUrl != null) 'userImg': imageUrl,
-        'updatedAt': FieldValue.serverTimestamp(),
+        if (profileSeller != null) 'profile_seller': profileSeller,
+        'updated_at': FieldValue.serverTimestamp(),
       });
 
-      // Tampilkan snackbar success DULU, baru navigasi
       Loaders.success('Profil berhasil diperbarui');
 
-      // Kembali ke settings dan bawa result true agar settings refresh
       await Future.delayed(const Duration(milliseconds: 500));
       Get.back(result: true);
     } catch (e) {
@@ -147,173 +211,291 @@ class _EditProfilState extends State<EditProfil> {
   Widget build(BuildContext context) {
     final dark = HelperFunctions.isDarkMode(context);
 
-    // Loading awal — tampilkan skeleton/loading page
     if (isLoadingPage) {
       return Scaffold(
-        appBar: AppBar(
-          title: const Text('Edit Profil'),
-          leading: IconButton(
-            icon: const Icon(Iconsax.arrow_left),
-            onPressed: () => Get.back(),
-          ),
+        backgroundColor: dark ? TColors.black : Colors.grey[50],
+        body: Column(
+          children: [
+            Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [TColors.primary, TColors.primary.withOpacity(0.8)],
+                ),
+              ),
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  child: Row(
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: IconButton(
+                          onPressed: isSaving ? null : () => Get.back(),
+                          icon: const Icon(
+                            Icons.arrow_back_ios_new,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                          padding: const EdgeInsets.all(8),
+                          constraints: const BoxConstraints(),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      const Expanded(
+                          child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Edit Profil',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Perbarui informasi profil Anda',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      )),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const Expanded(
+                child: Center(
+              child: FoodLoadingAnimation(),
+            )),
+          ],
         ),
-        body: const Center(child: FoodLoadingAnimation()),
       );
     }
 
     return Scaffold(
       backgroundColor: dark ? TColors.black : Colors.grey[50],
-      appBar: AppBar(
-        title: const Text('Edit Profil'),
-        leading: IconButton(
-          icon: const Icon(Iconsax.arrow_left),
-          // Tombol back dinonaktifkan saat sedang menyimpan
-          onPressed: isSaving ? null : () => Get.back(),
-        ),
-      ),
-      body: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              children: [
-                // ── Profile Image ──────────────────────────────────
-                Center(
-                  child: Stack(
-                    children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border:
-                          Border.all(color: TColors.primary, width: 3),
+      body: Column(
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [TColors.primary, TColors.primary.withOpacity(0.8)],
+              ),
+            ),
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 30, 16, 35),
+                child: Row(
+                  children: [
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: IconButton(
+                        onPressed: isSaving ? null : () => Get.back(),
+                        icon: const Icon(
+                          Icons.arrow_back_ios_new,
+                          color: Colors.white,
+                          size: 20,
                         ),
-                        child: CircleAvatar(
-                          radius: 60,
-                          backgroundImage: _profileImage != null
-                              ? FileImage(_profileImage!) as ImageProvider
-                              : (_currentImageUrl != null &&
-                              _currentImageUrl!.isNotEmpty)
-                              ? NetworkImage(_currentImageUrl!)
-                          as ImageProvider
-                              : null,
-                          child: (_profileImage == null &&
-                              (_currentImageUrl == null ||
-                                  _currentImageUrl!.isEmpty))
-                              ? const Icon(Iconsax.user, size: 50)
-                              : null,
+                        padding: const EdgeInsets.all(8),
+                        constraints: const BoxConstraints(),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Edit Profil',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Perbarui informasi profilmu',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    children: [
+                      // Profile Image
+                      Center(
+                        child: Stack(
+                          children: [
+                            Container(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                    color: TColors.primary, width: 3),
+                              ),
+                              child: CircleAvatar(
+                                radius: 60,
+                                backgroundImage: _profileImage != null
+                                    ? FileImage(_profileImage!) as ImageProvider
+                                    : (_currentImageUrl != null &&
+                                            _currentImageUrl!.isNotEmpty)
+                                        ? NetworkImage(_currentImageUrl!)
+                                            as ImageProvider
+                                        : null,
+                                child: (_profileImage == null &&
+                                        (_currentImageUrl == null ||
+                                            _currentImageUrl!.isEmpty))
+                                    ? const Icon(Iconsax.user, size: 50)
+                                    : null,
+                              ),
+                            ),
+                            Positioned(
+                              bottom: 0,
+                              right: 0,
+                              child: GestureDetector(
+                                onTap: isSaving ? null : _showImageSourcePicker,
+                                child: Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: TColors.primary,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                        color: Colors.white, width: 2),
+                                  ),
+                                  child: const Icon(Iconsax.camera,
+                                      color: Colors.white, size: 20),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: GestureDetector(
-                          onTap: isSaving ? null : _pickProfileImage,
-                          child: Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: TColors.primary,
-                              shape: BoxShape.circle,
-                              border:
-                              Border.all(color: Colors.white, width: 2),
-                            ),
-                            child: const Icon(Iconsax.camera,
-                                color: Colors.white, size: 20),
+
+                      const SizedBox(height: 32),
+
+                      // Nama Stan
+                      _buildTextField(
+                        controller: _namaStanController,
+                        label: 'Nama Stan',
+                        hint: 'Masukkan nama stan',
+                        icon: Iconsax.shop,
+                        validator: (v) => (v == null || v.isEmpty)
+                            ? 'Nama stan tidak boleh kosong'
+                            : null,
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      _buildTextField(
+                        controller: _namaPenjualController,
+                        label: 'Nama Penjual',
+                        hint: 'Masukkan nama penjual',
+                        icon: Iconsax.user,
+                        validator: (v) => (v == null || v.isEmpty)
+                            ? 'Nama penjual tidak boleh kosong'
+                            : null,
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      _buildTextField(
+                        controller: _emailController,
+                        label: 'Email',
+                        hint: 'email@example.com',
+                        icon: Iconsax.sms,
+                        readOnly: true,
+                        enabled: false,
+                        suffixIcon: isGoogleUser
+                            ? Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Icon(Icons.confirmation_num,
+                                    color: Colors.grey[600], size: 20),
+                              )
+                            : null,
+                      ),
+
+                      const SizedBox(height: 32),
+
+                      SizedBox(
+                        width: double.infinity,
+                        height: 50,
+                        child: ElevatedButton(
+                          onPressed: isSaving ? null : _saveProfile,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: TColors.primary,
+                            disabledBackgroundColor:
+                                TColors.primary.withOpacity(0.7),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12)),
                           ),
+                          child: isSaving
+                              ? const Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    SizedBox(
+                                      height: 20,
+                                      width: 20,
+                                      child: CircularProgressIndicator(
+                                          color: Colors.white,
+                                          strokeWidth: 2.5),
+                                    ),
+                                    SizedBox(width: 12),
+                                    Text(
+                                      'Menyimpan...',
+                                      style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.white),
+                                    ),
+                                  ],
+                                )
+                              : const Text(
+                                  'Simpan Perubahan',
+                                  style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white),
+                                ),
                         ),
                       ),
                     ],
                   ),
                 ),
-
-                const SizedBox(height: 32),
-
-                // ── Nama Stan ──────────────────────────────────────
-                _buildTextField(
-                  controller: _namaStanController,
-                  label: 'Nama Stan',
-                  hint: 'Masukkan nama stan',
-                  icon: Iconsax.shop,
-                  validator: (v) =>
-                  (v == null || v.isEmpty) ? 'Nama stan tidak boleh kosong' : null,
-                ),
-
-                const SizedBox(height: 16),
-
-                _buildTextField(
-                  controller: _namaPenjualController,
-                  label: 'Nama Penjual',
-                  hint: 'Masukkan nama penjual',
-                  icon: Iconsax.user,
-                  validator: (v) =>
-                  (v == null || v.isEmpty) ? 'Nama penjual tidak boleh kosong' : null,
-                ),
-
-                const SizedBox(height: 16),
-
-                _buildTextField(
-                  controller: _emailController,
-                  label: 'Email',
-                  hint: 'email@example.com',
-                  icon: Iconsax.sms,
-                  readOnly: true,
-                  enabled: false,
-                  suffixIcon: isGoogleUser
-                      ? Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Icon(Icons.confirmation_num,
-                        color: Colors.grey[600], size: 20),
-                  )
-                      : null,
-                ),
-
-                const SizedBox(height: 32),
-
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: ElevatedButton(
-                    onPressed: isSaving ? null : _saveProfile,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: TColors.primary,
-                      disabledBackgroundColor:
-                      TColors.primary.withOpacity(0.7),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
-                    ),
-                    child: isSaving
-                        ? const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                              color: Colors.white, strokeWidth: 2.5),
-                        ),
-                        SizedBox(width: 12),
-                        Text(
-                          'Menyimpan...',
-                          style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white),
-                        ),
-                      ],
-                    )
-                        : const Text(
-                      'Simpan Perubahan',
-                      style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white),
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -348,7 +530,8 @@ class _EditProfilState extends State<EditProfil> {
           validator: validator,
           keyboardType: keyboardType,
           readOnly: readOnly,
-          enabled: enabled && !isSaving, // nonaktifkan saat menyimpan
+          enabled: enabled && !isSaving,
+          // nonaktifkan saat menyimpan
           style: TextStyle(color: dark ? Colors.white : Colors.black87),
           decoration: InputDecoration(
             hintText: hint,
@@ -368,8 +551,7 @@ class _EditProfilState extends State<EditProfil> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide:
-              const BorderSide(color: TColors.primary, width: 2),
+              borderSide: const BorderSide(color: TColors.primary, width: 2),
             ),
           ),
         ),

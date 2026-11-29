@@ -3,6 +3,7 @@ import 'package:canteen/features/authentication/controllers/signin/auth_controll
 import 'package:canteen/features/authentication/screens/auth/auth_screen.dart';
 import 'package:canteen/utils/constants/colors.dart';
 import 'package:canteen/utils/constants/image_strings.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -12,8 +13,8 @@ import 'package:iconsax/iconsax.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../../common/widgets/custom_shapes/curved_edges/curved_edges_widget.dart';
 import '../../../../../utils/constants/text_strings.dart';
-import '../../../penjual/screens/settings/edit_profil_seller.dart';
-import '../../../penjual/screens/settings/rekomendasi_pesanan.dart';
+import '../../../pembeli/screens/settings/edit_profile_buyer.dart';
+import '../../../pembeli/screens/settings/rekomendasi_pesanan.dart';
 import '../../../penjual/screens/settings/tentang.dart';
 import '../../../penjual/screens/settings/ubah_email_dan_kata_sandi.dart';
 
@@ -30,6 +31,7 @@ class _SettingsPageBuyerState extends State<SettingsPageBuyer> {
   String? _userName;
   String? _userEmail;
   File? _profileImage;
+  String? _profileImageUrl; // ← tambah ini
 
   @override
   void initState() {
@@ -39,13 +41,29 @@ class _SettingsPageBuyerState extends State<SettingsPageBuyer> {
 
   Future<void> getUserInfo() async {
     User? user = FirebaseAuth.instance.currentUser;
-    String? userName = user?.displayName;
-    String? userEmail = user?.email;
+    if (user == null) return;
 
-    setState(() {
-      _userName = userName;
-      _userEmail = userEmail;
-    });
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('pembeli')
+          .doc(user.uid)
+          .get();
+
+      if (doc.exists) {
+        final data = doc.data() as Map<String, dynamic>;
+        setState(() {
+          _userName = data['username'] ?? user.displayName ?? 'Pengguna';
+          _userEmail = data['email'] ?? user.email ?? '';
+          _profileImageUrl = data['profile_image_url'] ?? ''; // ✅ simpan sebagai String
+          _profileImage = null; // reset file lokal
+        });
+      }
+    } catch (_) {
+      setState(() {
+        _userName = user.displayName ?? 'Pengguna';
+        _userEmail = user.email ?? '';
+      });
+    }
   }
 
   Future<void> _pickProfileImage() async {
@@ -268,14 +286,12 @@ class _SettingsPageBuyerState extends State<SettingsPageBuyer> {
                 Stack(
                   children: [
                     CircleAvatar(
-                      maxRadius: 45, // Lebih kecil dari 45
-                      backgroundColor: Colors.white,
-                      child: CircleAvatar(
-                        maxRadius: 42, // Lebih kecil dari 42
-                        backgroundImage: _profileImage != null
-                            ? FileImage(_profileImage!)
-                            : const AssetImage(TImages.profilePict) as ImageProvider,
-                      ),
+                      maxRadius: 42,
+                      backgroundImage: _profileImage != null
+                          ? FileImage(_profileImage!) as ImageProvider
+                          : (_profileImageUrl != null && _profileImageUrl!.isNotEmpty)
+                          ? NetworkImage(_profileImageUrl!) as ImageProvider  // ✅ pakai URL Firestore
+                          : const AssetImage(TImages.profilePict) as ImageProvider,
                     ),
                     Positioned(
                       bottom: 0,
@@ -351,7 +367,7 @@ class _SettingsPageBuyerState extends State<SettingsPageBuyer> {
                 icon: Iconsax.user_edit,
                 title: 'Edit Profil',
                 onTap: () async {
-                  await Get.to(() => const EditProfil()); // Gunakan screen yang sama
+                  await Get.to(() => const EditProfileBuyer()); // Gunakan screen yang sama
                   getUserInfo();},
               ),
               _SettingItem(

@@ -1,4 +1,4 @@
-import 'package:canteen/services/cart_services.dart';
+import 'package:canteen/data/services/cart_services.dart';
 import 'package:canteen/utils/constants/colors.dart';
 import 'package:canteen/utils/helpers/helper_functions.dart';
 import 'package:flutter/material.dart';

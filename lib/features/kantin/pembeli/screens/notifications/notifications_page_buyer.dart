@@ -212,7 +212,9 @@ class _NotificationsPageBuyerState extends State<NotificationsPageBuyer> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                order.stanName,
+                                order.namaStan.isNotEmpty
+                                    ? order.namaStan
+                                    : order.orderNumber,
                                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
                                   fontWeight: FontWeight.bold,
                                 ),

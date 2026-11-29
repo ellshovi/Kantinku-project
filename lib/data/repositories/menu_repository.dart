@@ -1,101 +1,75 @@
 import 'dart:io';
+import 'package:canteen/data/services/cloudinary_service.dart';
+import 'package:canteen/utils/logging/logger.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:get/get.dart';
 import 'package:canteen/data/models/menu_model.dart';
-
-// Digunakan oleh pembeli maupun penjual.
-// Letakkan di: lib/data/repositories/menu_repository.dart
 
 class MenuRepository extends GetxController {
   static MenuRepository get instance => Get.find();
 
   final FirebaseFirestore _db = FirebaseFirestore.instance;
-  final FirebaseStorage _storage = FirebaseStorage.instance;
 
   // ---------------------------------------------------------------------------
   // IMAGE
   // ---------------------------------------------------------------------------
 
-  /// Upload gambar menu ke Firebase Storage
-  Future<String> uploadMenuImage(File imageFile, String menuId) async {
-    try {
-      final ref = _storage.ref().child('menu_images').child('$menuId.jpg');
-      await ref.putFile(imageFile);
-      return await ref.getDownloadURL();
-    } catch (e) {
-      throw 'Gagal upload gambar: $e';
-    }
+  Future<String> uploadMenuImage(File imageFile, String menuId, String penjualId) async {
+    final url = await CloudinaryService.uploadMenuImage(
+      imageFile,
+      menuId: menuId,
+      penjualId: penjualId,
+    );
+    if (url == null) throw 'Gagal upload foto menu ke Cloudinary';
+    return url;
   }
 
   // ---------------------------------------------------------------------------
   // CRUD
   // ---------------------------------------------------------------------------
 
-  /// Tambah menu baru ke Firestore
   Future<String> addMenu(MenuModel menu, File? imageFile) async {
     try {
       final docRef = _db.collection('menus').doc();
       final menuId = docRef.id;
 
-      String imageUrl = '';
+      String fotoMenu = '';
       if (imageFile != null) {
-        imageUrl = await uploadMenuImage(imageFile, menuId);
+        fotoMenu = await uploadMenuImage(imageFile, menuId, menu.penjualId);
       }
 
-      final updatedMenu = menu.copyWith(imageUrl: imageUrl);
-      final menuData = updatedMenu.toMap();
-      menuData['id'] = menuId;
-      menuData['image_url'] = imageUrl;
-
-      await docRef.set(menuData);
+      await docRef.set(menu.copyWith(menuId: menuId, fotoMenu: fotoMenu).toMap());
       return menuId;
     } catch (e) {
       throw 'Gagal menambahkan menu: $e';
     }
   }
 
-  /// Update menu yang sudah ada
   Future<void> updateMenu(MenuModel menu, File? newImageFile) async {
     try {
-      String? imageUrl = menu.imageUrl;
+      String fotoMenu = menu.fotoMenu;
 
       if (newImageFile != null) {
-        // Hapus gambar lama jika ada
-        if (menu.imageUrl != null && menu.imageUrl!.isNotEmpty) {
-          try {
-            final oldRef = _storage.refFromURL(menu.imageUrl!);
-            await oldRef.delete();
-          } catch (e) {
-            print('Gagal hapus gambar lama: $e');
-          }
-        }
-        imageUrl = await uploadMenuImage(newImageFile, menu.id);
+        // Cloudinary: upload baru saja, public_id sama → otomatis overwrite
+        // karena kita pakai publicId: 'menu_${penjualId}_${menuId}' yang konsisten
+        fotoMenu = await uploadMenuImage(newImageFile, menu.menuId, menu.penjualId);
       }
 
-      final updatedMenu = menu.copyWith(
-        imageUrl: imageUrl,
-        updatedAt: DateTime.now(),
-      );
-
-      await _db.collection('menus').doc(menu.id).update(updatedMenu.toMap());
+      await _db
+          .collection('menus')
+          .doc(menu.menuId)
+          .update(menu.copyWith(fotoMenu: fotoMenu, updatedAt: DateTime.now()).toMap());
     } catch (e) {
       throw 'Gagal update menu: $e';
     }
   }
 
-  /// Hapus menu beserta gambarnya
-  Future<void> deleteMenu(String menuId, String? imageUrl) async {
+  Future<void> deleteMenu(String menuId) async {
     try {
-      if (imageUrl != null && imageUrl.isNotEmpty) {
-        try {
-          final ref = _storage.refFromURL(imageUrl);
-          await ref.delete();
-        } catch (e) {
-          print('Gagal hapus gambar: $e');
-        }
-      }
       await _db.collection('menus').doc(menuId).delete();
+      // Catatan: foto di Cloudinary tidak otomatis terhapus.
+      // Untuk hapus dari Cloudinary butuh signed request (API key + secret).
+      // Untuk skripsi ini cukup hapus dari Firestore saja.
     } catch (e) {
       throw 'Gagal menghapus menu: $e';
     }
@@ -105,7 +79,6 @@ class MenuRepository extends GetxController {
   // QUERIES - One-time fetch
   // ---------------------------------------------------------------------------
 
-  /// Get semua menu berdasarkan penjual ID (one-time fetch — dipakai pembeli)
   Future<List<MenuModel>> getMenusByPenjualId(String penjualId) async {
     final snapshot = await _db
         .collection('menus')
@@ -114,13 +87,12 @@ class MenuRepository extends GetxController {
     return snapshot.docs.map((doc) => MenuModel.fromSnapshot(doc)).toList();
   }
 
-  /// Get menu berdasarkan ID
   Future<MenuModel?> getMenuById(String menuId) async {
     try {
       final doc = await _db.collection('menus').doc(menuId).get();
       return doc.exists ? MenuModel.fromSnapshot(doc) : null;
     } catch (e) {
-      print('Gagal mengambil data menu: $e');
+      LoggerHelper.error('Gagal mengambil data menu: $menuId', e);
       return null;
     }
   }
@@ -129,7 +101,6 @@ class MenuRepository extends GetxController {
   // QUERIES - Realtime stream
   // ---------------------------------------------------------------------------
 
-  /// Get semua menu berdasarkan penjual ID (stream realtime — dipakai penjual)
   Stream<List<MenuModel>> watchMenusByPenjualId(String penjualId) {
     return _db
         .collection('menus')
@@ -138,29 +109,23 @@ class MenuRepository extends GetxController {
         .map((s) => s.docs.map((doc) => MenuModel.fromSnapshot(doc)).toList());
   }
 
-  /// Get menu berdasarkan stan ID (stream realtime)
   Stream<List<MenuModel>> getMenusByStanId(String stanId) {
     return _db
         .collection('menus')
-        .where('stanId', isEqualTo: stanId)
+        .where('stan_id', isEqualTo: stanId)
         .snapshots()
         .map((s) => s.docs.map((doc) => MenuModel.fromSnapshot(doc)).toList());
   }
 
-  /// Get menu berdasarkan stan ID dan kategori (stream realtime)
-  Stream<List<MenuModel>> getMenusByStanIdAndKategori(
-    String stanId,
-    KategoriMenu kategori,
-  ) {
+  Stream<List<MenuModel>> getMenusByStanIdAndKategori(String stanId, String kategori) {
     return _db
         .collection('menus')
-        .where('stanId', isEqualTo: stanId)
-        .where('kategori', isEqualTo: kategori.name)
+        .where('stan_id', isEqualTo: stanId)
+        .where('kategori', isEqualTo: kategori)
         .snapshots()
         .map((s) => s.docs.map((doc) => MenuModel.fromSnapshot(doc)).toList());
   }
 
-  /// Get semua menu (stream realtime)
   Stream<List<MenuModel>> getAllMenus() {
     return _db
         .collection('menus')
@@ -168,11 +133,10 @@ class MenuRepository extends GetxController {
         .map((s) => s.docs.map((doc) => MenuModel.fromSnapshot(doc)).toList());
   }
 
-  /// Get menu yang available saja (stream realtime)
   Stream<List<MenuModel>> getAvailableMenus() {
     return _db
         .collection('menus')
-        .where('isAvailable', isEqualTo: true)
+        .where('is_available', isEqualTo: true)
         .snapshots()
         .map((s) => s.docs.map((doc) => MenuModel.fromSnapshot(doc)).toList());
   }
@@ -181,7 +145,6 @@ class MenuRepository extends GetxController {
   // STOK
   // ---------------------------------------------------------------------------
 
-  /// Update stok menu
   Future<void> updateStok(String menuId, int newStok) async {
     try {
       await _db.collection('menus').doc(menuId).update({
@@ -193,25 +156,23 @@ class MenuRepository extends GetxController {
     }
   }
 
-  /// Kurangi stok menu (untuk order)
   Future<void> reduceStok(String menuId, int quantity) async {
     try {
       final doc = await _db.collection('menus').doc(menuId).get();
       if (doc.exists) {
-        final currentStok = doc.data()?['stok'] ?? 0;
-        final newStok = currentStok - quantity;
-        await updateStok(menuId, newStok >= 0 ? newStok : 0);
+        final currentStok = (doc.data()?['stok'] as num?)?.toInt() ?? 0;
+        await updateStok(menuId, (currentStok - quantity).clamp(0, currentStok));
       }
     } catch (e) {
       throw 'Gagal mengurangi stok: $e';
     }
   }
 
-  /// Toggle ketersediaan menu
+
   Future<void> toggleAvailability(String menuId, bool isAvailable) async {
     try {
       await _db.collection('menus').doc(menuId).update({
-        'isAvailable': isAvailable,
+        'is_available': isAvailable,
         'updated_at': Timestamp.now(),
       });
     } catch (e) {

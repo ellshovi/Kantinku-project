@@ -3,37 +3,66 @@ import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
 
 class NotificationItem {
-  final String id;           // = OrderModel.id
-  final String orderNumber;  // = OrderModel.orderNumber
-  final String stanName;     // = OrderModel.stanName
-  final OrderStatus status;  // pakai enum yang sudah ada
-  final int totalHarga;      // = OrderModel.totalHarga
+  final String id;
+  final String orderNumber;
+  final String namaStan;
+  final OrderStatus status;
+  final double totalHarga;
   final String? catatan;
-  final DateTime timestamp;  // = OrderModel.updatedAt (waktu perubahan status)
+  final DateTime timestamp;
+  final String pembeliName;
+  final PaymentMethod paymentMethod;   // ← BARU
+  final PaymentStatus paymentStatus;   // ← BARU
   bool isRead;
 
   NotificationItem({
     required this.id,
     required this.orderNumber,
-    required this.stanName,
+    required this.namaStan,
     required this.status,
     required this.totalHarga,
+    required this.pembeliName,
     required this.timestamp,
+    required this.paymentMethod,       // ← BARU
+    required this.paymentStatus,       // ← BARU
     this.catatan,
     this.isRead = false,
   });
 
-  /// Factory: buat NotificationItem langsung dari OrderModel
   factory NotificationItem.fromOrder(OrderModel order, {bool isRead = false}) {
     return NotificationItem(
       id: order.id,
       orderNumber: order.orderNumber,
-      stanName: order.stanName,
+      namaStan: order.namaStan,
       status: order.status,
       totalHarga: order.totalHarga,
       timestamp: order.updatedAt,
       catatan: order.catatan,
+      pembeliName: order.pembeliName,
+      paymentMethod: order.paymentMethod,   // ← BARU
+      paymentStatus: order.paymentStatus,   // ← BARU
       isRead: isRead,
+    );
+  }
+
+  // ← BARU: copyWith untuk update status lokal tanpa reload
+  NotificationItem copyWith({
+    OrderStatus? status,
+    PaymentStatus? paymentStatus,
+    bool? isRead,
+  }) {
+    return NotificationItem(
+      id: id,
+      orderNumber: orderNumber,
+      namaStan: namaStan,
+      status: status ?? this.status,
+      totalHarga: totalHarga,
+      timestamp: timestamp,
+      catatan: catatan,
+      pembeliName: pembeliName,
+      paymentMethod: paymentMethod,
+      paymentStatus: paymentStatus ?? this.paymentStatus,
+      isRead: isRead ?? this.isRead,
     );
   }
 
@@ -70,13 +99,12 @@ class NotificationItem {
     }
   }
 
-  // Helper static
   static String groupKey(DateTime timestamp) {
     final diff = DateTime.now().difference(timestamp);
-    if (diff.inDays == 0)  return 'Hari Ini';
-    if (diff.inDays == 1)  return 'Kemarin';
-    if (diff.inDays < 7)   return 'Minggu Ini';
-    if (diff.inDays < 30)  return 'Bulan Ini';
+    if (diff.inDays == 0) return 'Hari Ini';
+    if (diff.inDays == 1) return 'Kemarin';
+    if (diff.inDays < 7)  return 'Minggu Ini';
+    if (diff.inDays < 30) return 'Bulan Ini';
     return 'Lebih Lama';
   }
 
@@ -85,7 +113,7 @@ class NotificationItem {
     if (diff.inMinutes < 1)  return 'Baru saja';
     if (diff.inMinutes < 60) return '${diff.inMinutes} menit lalu';
     if (diff.inHours < 24)   return '${diff.inHours} jam lalu';
-    if (diff.inDays == 1)    return 'Kemarin';  // konsisten dengan groupKey
+    if (diff.inDays == 1)    return 'Kemarin';
     if (diff.inDays < 7)     return '${diff.inDays} hari lalu';
     if (diff.inDays < 30)    return '${(diff.inDays / 7).floor()} minggu lalu';
     return '${(diff.inDays / 30).floor()} bulan lalu';
